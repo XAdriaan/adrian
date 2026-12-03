@@ -3480,10 +3480,9 @@ const fechaFinEstadia = escaparTextoDocumento(
         );
 
 
-    const fecha =
-        formatearFechaCartaTermino(
-            new Date()
-        );
+    const fecha = tipo === "Carta de término"
+        ? "14 de Diciembre de 2026"
+        : formatearFechaCartaTermino(new Date());
 
 
     /*

@@ -30,7 +30,7 @@
         ctx.strokeStyle='#345b89';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(130,265);ctx.lineTo(1570,265);ctx.stroke();
         t('BORRADOR DE CARTA DE TERMINACIÓN',850,348,37,true,'center');t('PARA REVISIÓN ADMINISTRATIVA',850,401,28,true,'center');
         let y=535;const parrafo=v=>{ctx.font='400 29px Arial';for(const l of envolver(ctx,v,1440)){t(l,130,y,29);y+=45;}y+=30;};
-        parrafo(`Estado de México, a ${texto(a.fechaCarta || new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}))}.`);
+        parrafo(`Estado de México, a ${texto(a.fechaCarta || '14 de Diciembre de 2026')}.`);
         parrafo(texto(a.destinatario || (/tec[aá]mac/i.test(a.universidad||'') ? 'DR. FELIPE NERHI TENORIO GONZÁLEZ. DIRECTOR DE DIVISIÓN DE INGENIERÍA MECÁNICA, INGENIERÍA EN TECNOLOGÍAS DE MANUFACTURA E INGENIERÍA EN SOFTWARE.' : 'A QUIEN CORRESPONDA')));
         parrafo(texto(a.universidad).toUpperCase()+' — PRESENTE');
         parrafo('ASUNTO: CARTA DE TERMINACIÓN DE ESTADÍA');
