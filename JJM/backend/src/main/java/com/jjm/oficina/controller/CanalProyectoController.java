@@ -41,7 +41,7 @@ public class CanalProyectoController {
     private void escritura(Integer proyecto,Usuario u){if(!puedeEscribir(proyecto,u))throw fallo(403,"Tu acceso a este canal es de consulta.");}
     private static ResponseStatusException fallo(int estado,String texto){return new ResponseStatusException(HttpStatus.valueOf(estado),texto);}
     @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<Map<String,Object>> error(ResponseStatusException e){return ResponseEntity.status(e.getStatusCode()).body(Map.of("mensaje",Objects.toString(e.getReason(),"No se pudo completar la acción.")));}
-    @GetMapping public Map<String,Object> canal(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){Usuario u=acceso(proyecto,id);return Map.of("puedeGestionar",admin(u),"puedeSubir",puedeEscribir(proyecto,u),"puedeRevisar",admin(u),"puedeConsultarTodos",consultaTodos(u),"inicioReportes",diarios.inicio(),"horaLimite","17:00");}
+    @GetMapping public Map<String,Object> canal(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){Usuario u=acceso(proyecto,id);return Map.of("puedeGestionar",admin(u),"puedeSubir",puedeEscribir(proyecto,u),"puedeRevisar",admin(u),"puedeConsultarTodos",consultaTodos(u),"inicioReportes",diarios.inicio(),"horaLimite","17:00","asesoresEmpresariales",com.jjm.oficina.servicio.AsesoresCatalogo2026.nombres(proyectos.findById(proyecto).map(com.jjm.oficina.modelo.Proyecto::getCodigo).orElse(null)));}
     @GetMapping("/carpetas") public Map<String,Object> carpetas(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){acceso(proyecto,id);Set<String> nombres=new LinkedHashSet<>(List.of("Proyecto","Manuales","PMBOK"));jdbc.queryForList("SELECT nombre FROM pmo_proyecto_carpetas WHERE id_proyecto=? ORDER BY nombre",proyecto).forEach(r->nombres.add(String.valueOf(r.get("nombre"))));return Map.of("carpetas",nombres);}
     public record Carpeta(String nombre){}
     @PostMapping("/carpetas") public Map<String,Object> crearCarpeta(@PathVariable Integer proyecto,@RequestBody Carpeta entrada,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){Usuario u=acceso(proyecto,id);if(!admin(u))throw fallo(403,"Solo administración puede crear carpetas.");String nombre=limpiar(entrada.nombre(),80);if(nombre.isBlank())throw fallo(400,"Escribe el nombre de la carpeta.");jdbc.update("INSERT IGNORE INTO pmo_proyecto_carpetas(id_proyecto,nombre) VALUES(?,?)",proyecto,nombre);return Map.of("estado","correcto");}
@@ -74,16 +74,7 @@ public class CanalProyectoController {
     }
     @GetMapping("/progreso") public Map<String,Object> progreso(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
         acceso(proyecto,id);
-        var tareas=jdbc.queryForList("""
-            SELECT t.id_tarea AS id,t.titulo,t.estado,t.fecha_limite AS fechaLimite,
-              m.nombre_completo AS responsable,
-              (CASE WHEN t.estado='Completada' THEN 100 ELSE (SELECT rt.avance FROM pmo_reporte_tarea rt JOIN pmo_reportes_actividad r ON r.id=rt.id_reporte
-               WHERE rt.id_tarea=t.id_tarea AND r.id_proyecto=t.id_proyecto ORDER BY r.fecha DESC,r.entregado_en DESC,r.id DESC LIMIT 1) END) AS avanceDeclarado,
-              (CASE WHEN t.estado='Completada' THEN 100 ELSE (SELECT rt.avance FROM pmo_reporte_tarea rt JOIN pmo_reportes_actividad r ON r.id=rt.id_reporte
-               WHERE rt.id_tarea=t.id_tarea AND r.id_proyecto=t.id_proyecto AND r.estado='Aprobado' ORDER BY r.fecha DESC,r.entregado_en DESC,r.id DESC LIMIT 1) END) AS avanceAprobado
-            FROM tareas t LEFT JOIN miembros_equipo m ON m.id_miembro=t.id_miembro_asignado
-            WHERE t.id_proyecto=? ORDER BY t.id_tarea
-            """,proyecto);
+        var tareas=new com.jjm.oficina.servicio.AvanceVerificadoService(jdbc).tareas(proyecto);
         var entregas=jdbc.queryForMap("SELECT COUNT(*) AS total,COALESCE(SUM(estado='Aprobado'),0) AS aprobados,COALESCE(SUM(estado='Observado'),0) AS observados,COALESCE(SUM(fuera_plazo),0) AS tardios FROM pmo_reportes_actividad WHERE id_proyecto=?",proyecto);
         return Map.of("tareas",tareas,"reportes",entregas);
     }

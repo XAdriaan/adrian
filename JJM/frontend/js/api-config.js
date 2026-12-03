@@ -155,6 +155,6 @@
         const automatizaciones = document.createElement("script");
         automatizaciones.src = "js/automatizaciones-global.js?v=20261014-v22";
         document.head.appendChild(automatizaciones);
-        const avisosReuniones=document.createElement('script');avisosReuniones.src='js/reuniones-avisos.js?v=20261014-v24';document.head.appendChild(avisosReuniones);
+        const avisosReuniones=document.createElement('script');avisosReuniones.src='js/reuniones-avisos.js?v=47';document.head.appendChild(avisosReuniones);
     }
 })();

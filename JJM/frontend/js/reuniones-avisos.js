@@ -44,7 +44,7 @@
             const r=await fetch(window.apiUrl('/api/reuniones/mis-avisos'),{signal:controlador.signal});if(!r.ok)return;const d=await r.json();if(token!==window.obtenerTokenSesionPMO())return;
             let entregas=[];try{const er=await fetch(window.apiUrl('/api/automatizaciones/mis-recordatorios'),{signal:controlador.signal});if(er.ok){const ed=await er.json();entregas=(ed.recordatorios||[]).filter(a=>String(a.clave||'').startsWith('diario-')&&a.estado==='Abierto').map(a=>({...a,idAviso:a.id,id:'entrega-'+a.id,entrega:true}));}}catch(_){}if(token!==window.obtenerTokenSesionPMO())return;preparar();lista=[...(Array.isArray(d.avisos)?d.avisos:[]),...entregas];let vistos;try{vistos=JSON.parse(localStorage.getItem(clave())||'[]');}catch(_){vistos=[];}if(!Array.isArray(vistos))vistos=[];
             const nuevos=lista.filter(a=>!vistos.includes(a.id));for(const a of nuevos)nueva(a);
-            if(nuevos.length){panel.hidden=false;boton.setAttribute('aria-expanded','true');}
+            // Los avisos se consultan al pulsar la campana; las actualizaciones no abren el panel.
             localStorage.setItem(clave(),JSON.stringify([...new Set([...vistos,...lista.map(a=>a.id)])].slice(-500)));pintar();
         }catch(_){}finally{pendiente=false;clearTimeout(limite);}
     }

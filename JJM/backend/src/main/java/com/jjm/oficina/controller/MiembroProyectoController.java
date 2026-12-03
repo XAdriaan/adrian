@@ -28,6 +28,8 @@ import java.util.Map;
 @RequestMapping("/api/miembros-proyecto")
 @CrossOrigin(origins = "*", allowedHeaders = "*")
 public class MiembroProyectoController {
+    @org.springframework.beans.factory.annotation.Autowired private com.jjm.oficina.servicio.AvanceVerificadoService avanceVerificado;
+
 
     private final MiembroProyectoRepository miembroProyectoRepository;
     private final MiembroEquipoRepository miembroEquipoRepository;
@@ -702,10 +704,11 @@ public class MiembroProyectoController {
         respuesta.put("nombre", catalogoProyectosSepDic2026Service.obtenerNombreVisual(proyecto));
         respuesta.put("nombreInterno", proyecto.getNombre());
         respuesta.put("codigo", proyecto.getCodigo());
+        respuesta.put("asesoresEmpresariales",com.jjm.oficina.servicio.AsesoresCatalogo2026.nombres(proyecto.getCodigo()));
         respuesta.put("tipoProyecto", proyecto.getTipoProyecto());
         respuesta.put("estado", proyecto.getEstado());
         respuesta.put("prioridad", proyecto.getPrioridad());
-        respuesta.put("porcentajeAvance", proyecto.getPorcentajeAvance());
+        respuesta.put("porcentajeAvance", avanceVerificado==null?java.math.BigDecimal.ZERO:avanceVerificado.porcentaje(proyecto.getId()));
 
         List<String> alumnosAsignados =
                 catalogoProyectosSepDic2026Service

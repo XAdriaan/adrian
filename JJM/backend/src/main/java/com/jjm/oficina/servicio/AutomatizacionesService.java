@@ -209,8 +209,8 @@ public class AutomatizacionesService {
             SELECT t.id_tarea AS id,t.titulo,t.fecha_limite AS limite,u.id_usuario AS idUsuario,u.estado,r.nombre AS rol
             FROM tareas t JOIN miembros_equipo m ON m.id_miembro=t.id_miembro_asignado
             JOIN usuarios u ON u.id_usuario=m.id_usuario JOIN roles r ON r.id_rol=u.id_rol
-            WHERE t.fecha_limite<=? AND LOWER(COALESCE(t.estado,'')) NOT IN ('completada','completado','terminada','terminado','finalizada','finalizado','cerrada','cerrado','cancelada','cancelado')
-            """,hoy().plusDays(2)))if(alumno(t.get("rol"))&&"activo".equals(normalizar(t.get("estado"))))recordatorio(vigentes,"tarea-"+t.get("id"),t.get("idUsuario"),"Entrega de tarea",texto(t.get("titulo"))+". Fecha límite: "+texto(t.get("limite")),"tablero-tareas.html");
+            WHERE t.fecha_limite<=? AND LOWER(COALESCE(t.estado,'')) NOT IN ('cancelada','cancelado')
+            """+" AND NOT "+AvanceVerificadoService.PRESENTADA,hoy().plusDays(2)))if(alumno(t.get("rol"))&&"activo".equals(normalizar(t.get("estado"))))recordatorio(vigentes,"tarea-"+t.get("id"),t.get("idUsuario"),"Entrega de tarea",texto(t.get("titulo"))+". Fecha límite: "+texto(t.get("limite")),"tablero-tareas.html");
         for(Map<String,Object> h:jdbc.queryForList("""
             SELECT u.id_usuario AS idUsuario,COUNT(*) AS pendientes,u.estado,r.nombre AS rol
             FROM registros_horas h JOIN miembros_equipo m ON m.id_miembro=h.id_miembro
@@ -234,7 +234,16 @@ public class AutomatizacionesService {
                 titulo=VALUES(titulo),descripcion=VALUES(descripcion),enlace=VALUES(enlace),actualizado_en=VALUES(actualizado_en)
             """,clave,usuario,titulo,detalle,enlace,ahora());
     }
-    public List<Map<String,Object>> misRecordatorios(Integer id) { comprobar(id,false,false);return jdbc.queryForList("SELECT id,clave,titulo,descripcion,enlace,estado FROM pmo_recordatorios WHERE id_usuario=? AND estado<>'Resuelto' ORDER BY actualizado_en DESC",id); }
+    private long ultimaLimpiezaAvisos=0;
+    private synchronized void resolverCumplidos(){
+        long instante=reloj.instant().getEpochSecond();if(instante-ultimaLimpiezaAvisos<30)return;
+        recordatorios(alumnos());
+        jdbc.update("UPDATE pmo_recordatorios a JOIN pmo_reportes_actividad r ON a.clave LIKE CONCAT('diario-falta-%-',r.id_usuario,'-',r.fecha,'-%') SET a.estado='Resuelto',a.actualizado_en=? WHERE a.estado<>'Resuelto'",ahora());
+        jdbc.update("UPDATE pmo_recordatorios a JOIN pmo_reportes_actividad r ON a.clave LIKE CONCAT('diario-revision-',r.id_proyecto,'-',r.id_usuario,'-',r.fecha,'-%') SET a.estado='Resuelto',a.actualizado_en=? WHERE r.estado='Aprobado' AND a.estado<>'Resuelto'",ahora());
+        jdbc.update("UPDATE pmo_recordatorios a JOIN tareas t ON a.clave LIKE CONCAT('diario-tarea-',t.id_tarea,'-%') SET a.estado='Resuelto',a.actualizado_en=? WHERE a.estado<>'Resuelto' AND "+AvanceVerificadoService.PRESENTADA,ahora());
+        ultimaLimpiezaAvisos=instante;
+    }
+    public List<Map<String,Object>> misRecordatorios(Integer id) { comprobar(id,false,false);resolverCumplidos();return jdbc.queryForList("SELECT id,clave,titulo,descripcion,enlace,estado FROM pmo_recordatorios WHERE id_usuario=? AND estado<>'Resuelto' ORDER BY actualizado_en DESC",id); }
     public void marcarLeido(Integer id,Long recordatorio) { comprobar(id,false,false);if(jdbc.update("UPDATE pmo_recordatorios SET estado='Visto' WHERE id=? AND id_usuario=? AND estado='Abierto'",recordatorio,id)==0&&jdbc.queryForList("SELECT id FROM pmo_recordatorios WHERE id=? AND id_usuario=?",recordatorio,id).isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"No se encontró tu recordatorio."); }
     private void reporte(List<Map<String,Object>> alumnos) {
         ZonedDateTime fecha=reloj.instant().atZone(AsistenciaAutomaticaService.ZONA);

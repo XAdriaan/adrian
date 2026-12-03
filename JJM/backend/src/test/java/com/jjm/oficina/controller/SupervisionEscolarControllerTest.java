@@ -136,4 +136,21 @@ class SupervisionEscolarControllerTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(miembros);
     }
+
+    @Test void alumnoNoPuedeLeerActividadAjena() throws Exception {
+        mvc("Alumno").perform(get("/api/supervision-escolar/alumnos/10/actividad?mes=2026-11").header("Authorization","Bearer token-escolar"))
+            .andExpect(status().isForbidden());
+        verify(jdbc,never()).queryForList(contains("pmo_entregas_tareas"),any(),any(),any());
+    }
+    @Test void seguimientoValidaMesYCuenta() throws Exception {
+        when(jdbc.queryForList(contains("WHERE u.id_usuario=?"),eq(10))).thenReturn(List.of(alumno(10,"Alumno")));
+        mvc("Administrador").perform(get("/api/supervision-escolar/alumnos/10/actividad?mes=incorrecto").header("Authorization","Bearer token-escolar"))
+            .andExpect(status().isBadRequest());
+    }
+    @Test void seguimientoAcotaConsultaAlAlumnoYMes() throws Exception {
+        when(jdbc.queryForList(contains("WHERE u.id_usuario=?"),eq(10))).thenReturn(List.of(alumno(10,"Alumno")));
+        mvc("Administrador").perform(get("/api/supervision-escolar/alumnos/10/actividad?mes=2026-11").header("Authorization","Bearer token-escolar"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.mes").value("2026-11"));
+        verify(jdbc).queryForList(contains("FROM pmo_entregas_tareas"),eq(10),eq(java.time.LocalDate.of(2026,11,1)),eq(java.time.LocalDate.of(2026,12,1)));
+    }
 }

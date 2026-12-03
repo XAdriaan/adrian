@@ -532,6 +532,7 @@ function normalizarProyecto(proyecto) {
 
         organizacionNombre: proyecto.organizacionNombre || "",
         responsableNombre: proyecto.responsableNombre || "",
+        asesoresEmpresariales: Array.isArray(proyecto.asesoresEmpresariales)?proyecto.asesoresEmpresariales:[],
         alumnosAsignados: Array.isArray(proyecto.alumnosAsignados) ? proyecto.alumnosAsignados : [],
         alumnosAsignadosTexto: proyecto.alumnosAsignadosTexto || (Array.isArray(proyecto.alumnosAsignados) ? proyecto.alumnosAsignados.join(", ") : ""),
 
@@ -755,12 +756,12 @@ function renderizarProyectos() {
 
             <div class="project-info">
                 <p>
-                    <strong>Código:</strong>
+                    <strong>Entregas:</strong> ${Number(proyecto.porcentajeAvance)>=100 ? "Todas aprobadas" : Number(proyecto.porcentajeAvance)>0 ? "Aprobación parcial" : "Sin entregas aprobadas"}<br><strong>Código:</strong>
                     ${escaparHTML(proyecto.codigo || "—")}
                 </p>
 
                 <p>
-                    <strong>Responsable:</strong>
+                    <strong>Asesores empresariales:</strong> ${escaparHTML((proyecto.asesoresEmpresariales||[]).join(", ")||"Pendiente de confirmar")}<br><strong>Responsable:</strong>
                     ${escaparHTML(proyecto.responsableNombre || "—")}
                 </p>
 

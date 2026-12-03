@@ -30,11 +30,13 @@
         ctx.strokeStyle='#345b89';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(130,265);ctx.lineTo(1570,265);ctx.stroke();
         t('BORRADOR DE CARTA DE TERMINACIÓN',850,348,37,true,'center');t('PARA REVISIÓN ADMINISTRATIVA',850,401,28,true,'center');
         let y=535;const parrafo=v=>{ctx.font='400 29px Arial';for(const l of envolver(ctx,v,1440)){t(l,130,y,29);y+=45;}y+=30;};
-        parrafo(`Institución: ${texto(a.universidad)}.`);parrafo('A quien corresponda:');
-        parrafo(`Se prepara para revisión la constancia correspondiente a ${texto(a.nombre)}, matrícula ${texto(a.matricula)}, de la carrera de ${texto(a.carrera)}.`);
-        parrafo(`Periodo de estadía: ${texto(a.fechaInicio)} al ${texto(a.fechaFin)} (${texto(a.periodoGrupo)}).`);
-        parrafo(`El expediente registra ${numero(a.horasAprobadas).toFixed(2)} horas aprobadas, con una meta de ${numero(a.metaHoras).toFixed(0)} horas. Las cartas iniciales, los certificados y el seguimiento cumplen los requisitos configurados.`);
-        parrafo('El responsable deberá revisar los datos, las horas y las evidencias antes de firmar y liberar la carta.');
+        parrafo(`Estado de México, a ${texto(a.fechaCarta || new Date().toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}))}.`);
+        parrafo(texto(a.destinatario || (/tec[aá]mac/i.test(a.universidad||'') ? 'DR. FELIPE NERHI TENORIO GONZÁLEZ. DIRECTOR DE DIVISIÓN DE INGENIERÍA MECÁNICA, INGENIERÍA EN TECNOLOGÍAS DE MANUFACTURA E INGENIERÍA EN SOFTWARE.' : 'A QUIEN CORRESPONDA')));
+        parrafo(texto(a.universidad).toUpperCase()+' — PRESENTE');
+        parrafo('ASUNTO: CARTA DE TERMINACIÓN DE ESTADÍA');
+        parrafo(`Por medio de la presente, le informo que el (la) alumno(a) ${texto(a.nombre)}, con matrícula ${texto(a.matricula)}, de la carrera en ${texto(a.carrera)}, ha concluido satisfactoriamente la realización de su Estadía, cubriendo un total de ${numero(a.horasAprobadas).toFixed(2)} hrs. en el periodo comprendido del ${texto(a.fechaInicio)} al ${texto(a.fechaFin)} (${texto(a.periodoGrupo)}). Demostrando así las competencias alcanzadas en el proyecto entregado.`);
+        parrafo('Sin otro particular por el momento, le envío un cordial saludo y quedo como su seguro servidor.');
+        parrafo('ATENTAMENTE — ING. JULIO LARA GARCÍA. CEO Y FUNDADOR. JJM TECNOLOGÍAS INNOVADORAS, S.A. DE C.V.');
         t('Asesor empresarial: '+texto(a.asesorEmpresarial),130,1700,25);t('Asesor académico: '+texto(a.asesorAcademico),130,1750,25);
         ctx.strokeStyle='#345b89';ctx.beginPath();ctx.moveTo(430,1930);ctx.lineTo(1270,1930);ctx.stroke();t('Firma y aprobación del responsable',850,1974,27,false,'center');
         t('Borrador generado a partir del expediente. Pendiente de revisión y liberación.',850,2100,20,false,'center');return window.EstadiaFormatos.pdfDesdeJPEG([imagen(p,612,792)]);

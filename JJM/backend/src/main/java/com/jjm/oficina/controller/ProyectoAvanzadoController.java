@@ -33,6 +33,7 @@ import java.util.Set;
 @RequestMapping("/api/proyectos/avanzados")
 @CrossOrigin(origins = "*", allowedHeaders = "*")
 public class ProyectoAvanzadoController {
+    @org.springframework.beans.factory.annotation.Autowired private com.jjm.oficina.servicio.AvanceVerificadoService avanceVerificado;
 
     private final ProyectoRepository proyectoRepository;
     private final FaseProyectoRepository faseProyectoRepository;
@@ -619,9 +620,7 @@ public class ProyectoAvanzadoController {
 
         respuesta.put(
                 "porcentajeAvance",
-                proyecto.getPorcentajeAvance() != null
-                        ? proyecto.getPorcentajeAvance()
-                        : BigDecimal.ZERO
+                avanceVerificado==null?BigDecimal.ZERO:avanceVerificado.porcentaje(proyecto.getId())
         );
 
         respuesta.put(

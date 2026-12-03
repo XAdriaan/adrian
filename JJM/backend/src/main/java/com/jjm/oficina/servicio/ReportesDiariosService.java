@@ -106,8 +106,8 @@ public class ReportesDiariosService {
             for(Map<String,Object> f:jdbc.queryForList("""
                     SELECT t.id_tarea AS tarea,t.id_proyecto AS proyecto,m.id_usuario AS usuario,u.nombre,p.nombre AS proyectoNombre,t.fecha_limite AS fecha,t.titulo
                     FROM tareas t JOIN miembros_equipo m ON m.id_miembro=t.id_miembro_asignado JOIN usuarios u ON u.id_usuario=m.id_usuario JOIN proyectos p ON p.id_proyecto=t.id_proyecto
-                    WHERE u.estado='Activo' AND t.fecha_limite>=? AND t.fecha_limite<? AND LOWER(COALESCE(t.estado,'')) NOT IN ('completada','completado','cerrada','cerrado','cancelada','cancelado','terminada','terminado')
-                    """,desde,momento.isAfter(hoy.atTime(17,0))?hoy.plusDays(1):hoy))alertar(vigentes,admins,"tarea-"+f.get("tarea"),f,LocalDate.parse(f.get("fecha").toString()),"Entrega de tarea vencida",f.get("nombre")+": la tarea «"+f.get("titulo")+"» sigue pendiente después de su fecha límite. Revisar el entregable y ajustar el seguimiento.");
+                    WHERE u.estado='Activo' AND t.fecha_limite>=? AND t.fecha_limite<? AND LOWER(COALESCE(t.estado,'')) NOT IN ('cancelada','cancelado')
+                    """+" AND NOT "+AvanceVerificadoService.PRESENTADA,desde,momento.isAfter(hoy.atTime(17,0))?hoy.plusDays(1):hoy))alertar(vigentes,admins,"tarea-"+f.get("tarea"),f,LocalDate.parse(f.get("fecha").toString()),"Entrega de tarea vencida",f.get("nombre")+": la tarea «"+f.get("titulo")+"» sigue pendiente después de su fecha límite. Revisar el entregable y ajustar el seguimiento.");
             for(Map<String,Object> viejo:jdbc.queryForList("SELECT id,clave FROM pmo_recordatorios WHERE clave LIKE 'diario-%' AND estado<>'Resuelto'"))if(!vigentes.contains(viejo.get("clave")))jdbc.update("UPDATE pmo_recordatorios SET estado='Resuelto',actualizado_en=? WHERE id=?",momento,viejo.get("id"));
         }catch(Exception e){java.util.logging.Logger.getLogger(getClass().getName()).warning("No se pudo actualizar el seguimiento de entregas. Se reintentará automáticamente.");}
     }

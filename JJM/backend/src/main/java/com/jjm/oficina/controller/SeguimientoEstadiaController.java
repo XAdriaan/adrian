@@ -64,6 +64,32 @@ public class SeguimientoEstadiaController {
         }
     }
 
+    @PostConstruct public void prepararFormulariosGrupo(){
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_grupo(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,estado VARCHAR(30) NOT NULL,evidencia VARCHAR(1000) NOT NULL,actualizado DATETIME NOT NULL,revisor INT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    @GetMapping("/formularios") public ResponseEntity<?> formularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
+        Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
+        return ResponseEntity.ok(Map.of("puedeRevisar",esAdministrador(u),"registros",jdbc.queryForList("SELECT * FROM pmo_formularios_grupo WHERE id_usuario=?",id)));
+    }
+    @GetMapping("/formularios/todos") public ResponseEntity<?> todosFormularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
+        Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
+        if(!esAdministrador(u))return error(HttpStatus.FORBIDDEN,"Solo administración puede revisar los formularios.");
+        return ResponseEntity.ok(Map.of("registros",jdbc.queryForList("SELECT u.id_usuario,CONCAT_WS(' ',u.nombre,u.apellido_paterno,u.apellido_materno) nombre,f.grupo,f.tipo,f.estado,f.evidencia,f.actualizado FROM usuarios u JOIN roles r ON r.id_rol=u.id_rol LEFT JOIN pmo_formularios_grupo f ON f.id_usuario=u.id_usuario WHERE LOWER(r.nombre) IN ('alumno','alumna','estudiante','colaborador','estudiante pmo') ORDER BY nombre,f.grupo,f.tipo")));
+    }
+    @PutMapping("/formularios") public ResponseEntity<?> guardarFormulario(@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Map<String,String> d){
+        Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
+        String grupo=d.get("grupo"),tipo=d.get("tipo"),estado=d.get("estado"),evidencia=Objects.toString(d.get("evidencia"),"").trim();
+        if(!Set.of("21026IS","11026IS").contains(Objects.toString(grupo,""))||!Set.of("FO-EST-02","FO-EST-07","FO-EST-08").contains(Objects.toString(tipo,"")))return error(HttpStatus.BAD_REQUEST,"Grupo o formato no válido.");
+        Integer objetivo=id;boolean admin=esAdministrador(u);
+        if(d.containsKey("idUsuario")){if(!admin)return error(HttpStatus.FORBIDDEN,"No puedes modificar otro alumno.");try{objetivo=Integer.valueOf(d.get("idUsuario"));}catch(Exception e){return error(HttpStatus.BAD_REQUEST,"Alumno no válido.");}}
+        if(!usuarioRepository.existsById(objetivo))return error(HttpStatus.NOT_FOUND,"Alumno no encontrado.");
+        if(!Set.of("Pendiente","Declarado","Verificado").contains(Objects.toString(estado,""))||(!admin&&"Verificado".equals(estado)))return error(HttpStatus.FORBIDDEN,"Estado no permitido.");
+        if(evidencia.length()>1000||(!"Pendiente".equals(estado)&&evidencia.isBlank()))return error(HttpStatus.BAD_REQUEST,"Indica el comprobante o referencia de la respuesta (máximo 1000 caracteres).");
+        if(!admin&&!jdbc.queryForList("SELECT id_usuario FROM pmo_formularios_grupo WHERE id_usuario=? AND grupo=? AND tipo=? AND estado='Verificado'",objetivo,grupo,tipo).isEmpty())return error(HttpStatus.CONFLICT,"Administración ya verificó el formulario.");
+        jdbc.update("INSERT INTO pmo_formularios_grupo(id_usuario,grupo,tipo,estado,evidencia,actualizado,revisor) VALUES(?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE estado=VALUES(estado),evidencia=VALUES(evidencia),actualizado=NOW(),revisor=VALUES(revisor)",objetivo,grupo,tipo,estado,evidencia,admin?id:null);
+        return ResponseEntity.ok(Map.of("mensaje","Seguimiento guardado."));
+    }
+
     @GetMapping
     public ResponseEntity<Map<String,Object>> listar(
             @RequestHeader(value="X-Usuario-Id",required=false) Integer idUsuario

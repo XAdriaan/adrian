@@ -617,9 +617,10 @@ function agregarEnlaceSupervisionEscolarGlobal() {
     if (!enlace) {
         enlace = document.createElement("a");
         enlace.href = "supervision-escolar.html";
-        enlace.textContent = "Supervisión escolar";
+        enlace.textContent = "Seguimiento de todos los alumnos";
         menu.appendChild(enlace);
     }
+    enlace.textContent="Seguimiento de todos los alumnos";
 }
 
 function agregarEnlacesEstadiaRapidosGlobal() {

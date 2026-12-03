@@ -37,6 +37,8 @@ import java.util.Set;
 @RequestMapping("/api/proyectos")
 @CrossOrigin(origins = "*", allowedHeaders = "*")
 public class ProyectoController {
+    @org.springframework.beans.factory.annotation.Autowired private com.jjm.oficina.servicio.AvanceVerificadoService avanceVerificado;
+
 
     private final SeparacionProyectosService separacion;
     private final ProyectoRepository proyectoRepository;
@@ -868,6 +870,7 @@ public class ProyectoController {
         respuesta.put("nombre", catalogoProyectosSepDic2026Service.obtenerNombreVisual(proyecto));
         respuesta.put("nombreInterno", proyecto.getNombre());
         respuesta.put("codigo", proyecto.getCodigo());
+        respuesta.put("asesoresEmpresariales",com.jjm.oficina.servicio.AsesoresCatalogo2026.nombres(proyecto.getCodigo()));
         respuesta.put("descripcion", proyecto.getDescripcion());
         respuesta.put("clienteArea", proyecto.getClienteArea());
         respuesta.put("tipoProyecto", proyecto.getTipoProyecto());
@@ -878,9 +881,7 @@ public class ProyectoController {
 
         respuesta.put(
                 "porcentajeAvance",
-                proyecto.getPorcentajeAvance() != null
-                        ? proyecto.getPorcentajeAvance()
-                        : BigDecimal.ZERO
+                avanceVerificado==null?BigDecimal.ZERO:avanceVerificado.porcentaje(proyecto.getId())
         );
 
         respuesta.put("fechaCreacion", proyecto.getFechaCreacion());

@@ -84,12 +84,7 @@ public class EntregasTareasController {
     private void actualizarAvance(Integer proyecto,Long entrega,boolean aprobada) {
         String estado = aprobada ? "Completada" : "En progreso";
         db.update("UPDATE tareas SET estado=? WHERE id_proyecto=? AND id_tarea=(SELECT id_tarea FROM pmo_entregas_tareas WHERE id=? AND id_proyecto=?)",estado,proyecto,entrega,proyecto);
-        db.update("""
-            UPDATE proyectos SET porcentaje_avance=(
-                SELECT COALESCE(ROUND(100.0*SUM(estado='Completada')/NULLIF(COUNT(*),0),2),0)
-                FROM tareas WHERE id_proyecto=?
-            ) WHERE id_proyecto=?
-            """,proyecto,proyecto);
+        db.update("UPDATE proyectos SET porcentaje_avance=? WHERE id_proyecto=?",new com.jjm.oficina.servicio.AvanceVerificadoService(db).porcentaje(proyecto),proyecto);
     }
 
     @GetMapping("/{entrega}/archivo") public ResponseEntity<byte[]> descargar(@PathVariable Integer proyecto,@PathVariable Long entrega,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
