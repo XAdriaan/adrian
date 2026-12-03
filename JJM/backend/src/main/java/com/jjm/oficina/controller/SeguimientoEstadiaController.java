@@ -67,14 +67,50 @@ public class SeguimientoEstadiaController {
     @PostConstruct public void prepararFormulariosGrupo(){
         jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_grupo(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,estado VARCHAR(30) NOT NULL,evidencia VARCHAR(1000) NOT NULL,actualizado DATETIME NOT NULL,revisor INT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
+    @PostConstruct public void prepararCapturasFormularios(){
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_capturas(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,contenido MEDIUMBLOB NOT NULL,mime VARCHAR(30) NOT NULL,actualizado DATETIME NOT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB");
+    }
+    @PutMapping("/formularios/captura") @Transactional
+    public ResponseEntity<?> subirCaptura(@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Map<String,String> d){
+        Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
+        String grupo=d.get("grupo"),tipo=d.get("tipo"),base=Objects.toString(d.get("contenido"),"");
+        if(!Set.of("21026IS","11026IS").contains(Objects.toString(grupo,""))||!Set.of("FO-EST-02","FO-EST-07","FO-EST-08").contains(Objects.toString(tipo,"")))return error(HttpStatus.BAD_REQUEST,"Grupo o formulario no válido.");
+        if(base.length()>4194304)return error(HttpStatus.BAD_REQUEST,"La captura no debe superar 3 MB.");
+        byte[] bytes;String mime;
+        try{
+            bytes=Base64.getDecoder().decode(base);if(bytes.length==0||bytes.length>3145728)throw new IllegalArgumentException();
+            try(var entrada=javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(bytes))){
+                var lectores=javax.imageio.ImageIO.getImageReaders(entrada);if(!lectores.hasNext())throw new IllegalArgumentException();
+                var lector=lectores.next();try{lector.setInput(entrada);String formato=lector.getFormatName().toLowerCase(Locale.ROOT);
+                    if(!Set.of("png","jpeg","jpg").contains(formato)||lector.getWidth(0)>8000||lector.getHeight(0)>8000||(long)lector.getWidth(0)*lector.getHeight(0)>20000000)throw new IllegalArgumentException();
+                    mime=formato.equals("png")?"image/png":"image/jpeg";
+                }finally{lector.dispose();}
+            }
+        }catch(Exception e){return error(HttpStatus.BAD_REQUEST,"Selecciona una captura PNG o JPG válida, de hasta 3 MB y 20 megapíxeles.");}
+        jdbc.update("INSERT IGNORE INTO pmo_formularios_grupo(id_usuario,grupo,tipo,estado,evidencia,actualizado) VALUES(?,?,?,'Pendiente','',NOW())",id,grupo,tipo);
+        var estados=jdbc.queryForList("SELECT estado FROM pmo_formularios_grupo WHERE id_usuario=? AND grupo=? AND tipo=? FOR UPDATE",id,grupo,tipo);
+        if(estados.stream().anyMatch(f->"Verificado".equals(f.get("estado"))))return error(HttpStatus.CONFLICT,"La captura ya fue verificada. Solicita que administración anule la verificación para reemplazarla.");
+        jdbc.update("INSERT INTO pmo_formularios_capturas(id_usuario,grupo,tipo,contenido,mime,actualizado) VALUES(?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE contenido=VALUES(contenido),mime=VALUES(mime),actualizado=NOW()",id,grupo,tipo,bytes,mime);
+        jdbc.update("UPDATE pmo_formularios_grupo SET estado='Declarado',evidencia=IF(evidencia='','Captura de respuesta adjunta',evidencia),actualizado=NOW(),revisor=NULL WHERE id_usuario=? AND grupo=? AND tipo=?",id,grupo,tipo);
+        return ResponseEntity.ok(Map.of("mensaje","Captura guardada. Pendiente de verificación."));
+    }
+    @GetMapping("/formularios/captura/{alumno}/{grupo}/{tipo}")
+    public ResponseEntity<?> verCaptura(@PathVariable Integer alumno,@PathVariable String grupo,@PathVariable String tipo,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
+        Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
+        if(!Objects.equals(id,alumno)&&!esAdministrador(u))return error(HttpStatus.FORBIDDEN,"Esta captura pertenece a otro alumno.");
+        var filas=jdbc.queryForList("SELECT contenido,mime FROM pmo_formularios_capturas WHERE id_usuario=? AND grupo=? AND tipo=?",alumno,grupo,tipo);
+        if(filas.isEmpty())return error(HttpStatus.NOT_FOUND,"No hay captura adjunta.");
+        return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.parseMediaType(String.valueOf(filas.getFirst().get("mime")))).body(filas.getFirst().get("contenido"));
+    }
+
     @GetMapping("/formularios") public ResponseEntity<?> formularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
-        return ResponseEntity.ok(Map.of("puedeRevisar",esAdministrador(u),"registros",jdbc.queryForList("SELECT * FROM pmo_formularios_grupo WHERE id_usuario=?",id)));
+        return ResponseEntity.ok(Map.of("puedeRevisar",esAdministrador(u),"registros",jdbc.queryForList("SELECT f.*,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo=f.grupo AND c.tipo=f.tipo) captura FROM pmo_formularios_grupo f WHERE id_usuario=?",id)));
     }
     @GetMapping("/formularios/todos") public ResponseEntity<?> todosFormularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
         if(!esAdministrador(u))return error(HttpStatus.FORBIDDEN,"Solo administración puede revisar los formularios.");
-        return ResponseEntity.ok(Map.of("registros",jdbc.queryForList("SELECT u.id_usuario,CONCAT_WS(' ',u.nombre,u.apellido_paterno,u.apellido_materno) nombre,f.grupo,f.tipo,f.estado,f.evidencia,f.actualizado FROM usuarios u JOIN roles r ON r.id_rol=u.id_rol LEFT JOIN pmo_formularios_grupo f ON f.id_usuario=u.id_usuario WHERE LOWER(r.nombre) IN ('alumno','alumna','estudiante','colaborador','estudiante pmo') ORDER BY nombre,f.grupo,f.tipo")));
+        return ResponseEntity.ok(Map.of("registros",jdbc.queryForList("SELECT u.id_usuario,CONCAT_WS(' ',u.nombre,u.apellido_paterno,u.apellido_materno) nombre,f.grupo,f.tipo,f.estado,f.evidencia,f.actualizado,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo=f.grupo AND c.tipo=f.tipo) captura FROM usuarios u JOIN roles r ON r.id_rol=u.id_rol LEFT JOIN pmo_formularios_grupo f ON f.id_usuario=u.id_usuario WHERE LOWER(r.nombre) IN ('alumno','alumna','estudiante','colaborador','estudiante pmo') ORDER BY nombre,f.grupo,f.tipo")));
     }
     @PutMapping("/formularios") public ResponseEntity<?> guardarFormulario(@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Map<String,String> d){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
