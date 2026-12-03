@@ -10,7 +10,7 @@ function entorno({iframe=false,entregas=false}={}){
 }
 test('avisos nuevos muestran el proyecto como texto y no solicitan permiso automáticamente',async()=>{
  const e=entorno();await e.window.PMOAvisosReuniones.actualizar();const panel=e.doc.body.children[0].children[1],item=panel.children.find(c=>c.children?.some(h=>h.textContent==='<img onerror=x>'));
- assert.equal(item.children[0].textContent,'<img onerror=x>');assert.equal(e.permisos(),0);assert.equal(panel.hidden,false);item.children[2].listeners.click();assert.equal(e.window.destino,'reunion.html?id=2&reunion=9');
+ assert.equal(item.children[0].textContent,'<img onerror=x>');assert.equal(e.permisos(),0);assert.equal(panel.hidden,true);e.doc.body.children[0].children[0].listeners.click();assert.equal(panel.hidden,false);item.children[2].listeners.click();assert.equal(e.window.destino,'reunion.html?id=2&reunion=9');
 });
 test('un aviso ya presentado no vuelve a abrir el panel en cada revisión',async()=>{
  const e=entorno();await e.window.PMOAvisosReuniones.actualizar();const panel=e.doc.body.children[0].children[1];panel.hidden=true;await e.window.PMOAvisosReuniones.actualizar();assert.equal(panel.hidden,true);assert.equal(e.solicitudes(),4);

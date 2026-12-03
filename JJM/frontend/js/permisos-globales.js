@@ -604,6 +604,8 @@ function agregarEnlaceSeguimientoEstadiaGlobal() {
     }
     agregarEnlacesEstadiaRapidosGlobal();
     agregarEnlaceRolesPermisosGlobal();
+    const menuManuales=document.querySelector('.sidebar-menu');
+    if(menuManuales&&!menuManuales.querySelector('a[href="manuales.html"]')){const a=document.createElement('a');a.href='manuales.html';a.textContent='Manuales';menuManuales.appendChild(a);}
     agregarEnlaceSupervisionEscolarGlobal();
 }
 
