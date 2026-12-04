@@ -64,6 +64,13 @@ public class SeguimientoEstadiaController {
         }
     }
 
+    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
+    public ResponseEntity<?> errorDatosFormularios(org.springframework.dao.DataAccessException ex) {
+        String referencia=UUID.randomUUID().toString().substring(0,8);
+        org.slf4j.LoggerFactory.getLogger(getClass()).error("Seguimiento de estadía. Referencia "+referencia,ex);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR,"No se pudieron consultar o guardar los datos. Referencia: "+referencia+". Administración puede localizarla en Runtime Logs.");
+    }
+
     @PostConstruct public void prepararFormulariosGrupo(){
         jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_grupo(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,estado VARCHAR(30) NOT NULL,evidencia VARCHAR(1000) NOT NULL,actualizado DATETIME NOT NULL,revisor INT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
@@ -92,7 +99,7 @@ public class SeguimientoEstadiaController {
         if(estados.stream().anyMatch(f->"Verificado".equals(f.get("estado"))))return error(HttpStatus.CONFLICT,"La captura ya fue verificada. Solicita que administración anule la verificación para reemplazarla.");
         jdbc.update("INSERT INTO pmo_formularios_capturas(id_usuario,grupo,tipo,contenido,mime,actualizado) VALUES(?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE contenido=VALUES(contenido),mime=VALUES(mime),actualizado=NOW()",id,grupo,tipo,bytes,mime);
         jdbc.update("UPDATE pmo_formularios_grupo SET estado='Declarado',evidencia=IF(evidencia='','Captura de respuesta adjunta',evidencia),actualizado=NOW(),revisor=NULL WHERE id_usuario=? AND grupo=? AND tipo=?",id,grupo,tipo);
-        return ResponseEntity.ok(Map.of("mensaje","Captura guardada. Pendiente de verificación."));
+        return ResponseEntity.ok(Map.of("mensaje","Captura guardada. Pendiente de verificación.","registro",Map.of("id_usuario",id,"grupo",grupo,"tipo",tipo,"captura",true,"estado","Declarado")));
     }
     @GetMapping("/formularios/captura/{alumno}/{grupo}/{tipo}")
     public ResponseEntity<?> verCaptura(@PathVariable Integer alumno,@PathVariable String grupo,@PathVariable String tipo,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){

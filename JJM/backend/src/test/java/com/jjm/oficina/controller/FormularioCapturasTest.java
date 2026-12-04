@@ -40,4 +40,11 @@ class FormularioCapturasTest {
  assertEquals(200,c.guardarFormulario(7,Map.of("idUsuario","9","grupo","11026IS","tipo","FO-EST-08","estado","Verificado")).getStatusCode().value());
  verify(jdbc).update(startsWith("INSERT INTO pmo_formularios_grupo"),eq(9),eq("11026IS"),eq("FO-EST-08"),eq("Verificado"),eq("Captura de respuesta adjunta"),eq(7));
  }
+
+ @Test void listadoSerializaFechaYCaptura() throws Exception {
+ when(jdbc.queryForList(contains("SELECT f.*"),eq(7))).thenReturn(List.of(Map.of("id_usuario",7,"grupo","21026IS","tipo","FO-EST-02","actualizado",java.sql.Timestamp.valueOf("2026-12-03 12:00:00"),"captura",1)));
+ org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(c).build()
+ .perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/seguimiento-estadia/formularios").header("X-Usuario-Id","7"))
+ .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+ }
 }
