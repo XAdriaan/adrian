@@ -1,34 +1,56 @@
-(()=>{'use strict';
-const urls={'21026IS':['qwxuUbe7C2','fz1LyrrAm3','wdDpMWSfcw'],'11026IS':['8f86w0qFpV','bbHc95efPU','tAZ8UmdJfH']},tipos=['FO-EST-02','FO-EST-07','FO-EST-08'];
+(()=>{
+'use strict';
+const urls={'21026IS':['qwxuUbe7C2','fz1LyrrAm3','wdDpMWSfcw'],'11026IS':['8f86w0qFpV','bbHc95efPU','tAZ8UmdJfH']};
+const tipos=['FO-EST-02','FO-EST-07','FO-EST-08'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(s='',d){const r=await fetch(window.apiUrl('/api/seguimiento-estadia/formularios'+s),d?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}:{});const v=await r.json();if(!r.ok)throw Error(v.mensaje||'No se pudo consultar');return v;}
-document.addEventListener('DOMContentLoaded',async()=>{const root=document.getElementById('formulariosGrupo');if(!root)return;
-let registros=[],grupo='21026IS',admin=false;
-root.innerHTML='<h2>Formularios por grupo UPT</h2><p>Selecciona tu grupo. Después de responder en Microsoft Forms, adjunta una captura de pantalla o registra la referencia. Administración podrá verificarlo.</p><label>Grupo <select id="grupoForm"><option>21026IS</option><option>11026IS</option></select></label> <button id="registrarGrupo">Registrar mi grupo</button><div id="tarjetasForm"></div><p id="mensajeForm" role="status"></p><div id="revisionForm"></div>';
-const mensaje=t=>root.querySelector('#mensajeForm').textContent=t;
-function pintar(){root.querySelector('#tarjetasForm').innerHTML=tipos.map((tipo,i)=>{const f=registros.find(f=>f.grupo===grupo&&f.tipo===tipo);return `<article style="border:1px solid #416385;border-radius:12px;padding:16px;margin-top:12px"><h3>${tipo}</h3><p>${esc(f?.estado||'Pendiente')} ${esc(f?.actualizado||'')}</p><a class="pmo-button" target="_blank" rel="noopener noreferrer" href="https://forms.cloud.microsoft/r/${urls[grupo][i]}">Abrir formulario ↗</a><label style="display:block;margin:12px 0">Comprobante o referencia de respuesta <input style="width:100%" data-evidencia="${tipo}" maxlength="1000" value="${esc(f?.evidencia||'')}" ${f?.estado==='Verificado'?'disabled':''}></label><label style="display:block;margin:12px 0">Captura PNG o JPG (máximo 3 MB)<input type="file" accept="image/png,image/jpeg" data-captura="${tipo}" ${f?.estado==='Verificado'?'disabled':''}></label><button class="pmo-button" data-subir="${tipo}" ${f?.estado==='Verificado'?'disabled':''}>Subir captura</button> ${f?.captura?`<button class="pmo-button secondary" data-ver="${f.id_usuario}/${grupo}/${tipo}">Ver captura guardada</button>`:''} <button class="pmo-button secondary" data-tipo="${tipo}" ${f?.estado==='Verificado'?'disabled':''}>Ya lo respondí</button></article>`;}).join('');}
-async function cargar(){const d=await api();registros=d.registros;admin=d.puedeRevisar;pintar();if(admin)await revisar();}
-async function revisar(){const d=await api('/todos');root.querySelector('#revisionForm').innerHTML='<h3>Seguimiento de todos los alumnos</h3><p>Sin registro significa que todavía no se informó el envío. Declarado no equivale a verificación de Microsoft Forms.</p><input id="buscarFormulario" placeholder="Buscar alumno o grupo" aria-label="Buscar alumno o grupo"><div style="overflow:auto"><table style="width:100%"><thead><tr><th>Alumno</th><th>Grupo</th><th>Formato</th><th>Estado</th><th>Referencia</th><th>Revisión</th></tr></thead><tbody>'+d.registros.map((f,i)=>`<tr data-fila="${esc(f.nombre+' '+(f.grupo||''))}"><td>${esc(f.nombre)}</td><td>${esc(f.grupo||'Sin registrar')}</td><td>${esc(f.tipo||'02 / 07 / 08 pendientes')}</td><td>${esc(f.estado||'Sin registro')}</td><td>${esc(f.evidencia)} ${f.captura?`<button data-ver="${f.id_usuario}/${f.grupo}/${f.tipo}">Ver captura</button>`:''}</td><td>${f.tipo&&f.evidencia?`<button data-revisar="${i}">${f.estado==='Verificado'?'Anular verificación':'Verificar'}</button>`:''}</td></tr>`).join('')+'</tbody></table></div>';
-root.querySelector('#buscarFormulario').oninput=e=>root.querySelectorAll('[data-fila]').forEach(f=>f.hidden=!f.dataset.fila.toLowerCase().includes(e.target.value.toLowerCase()));
-root.querySelectorAll('[data-revisar]').forEach(b=>b.onclick=async()=>{const f=d.registros[Number(b.dataset.revisar)];b.disabled=true;try{await api('',{idUsuario:String(f.id_usuario),grupo:f.grupo,tipo:f.tipo,evidencia:f.evidencia,estado:f.estado==='Verificado'?'Declarado':'Verificado'});await cargar();mensaje('Revisión guardada.');}catch(e){mensaje(e.message);b.disabled=false;}});}
-root.querySelector('#registrarGrupo').onclick=async()=>{try{for(const tipo of tipos)if(!registros.some(f=>f.grupo===grupo&&f.tipo===tipo))await api('',{grupo,tipo,estado:'Pendiente',evidencia:''});await cargar();mensaje('Grupo registrado. Los formularios siguen pendientes hasta que informes su envío.');}catch(e){mensaje(e.message);}};
-root.querySelector('#grupoForm').onchange=e=>{grupo=e.target.value;pintar();};
-root.querySelector('#tarjetasForm').onclick=async e=>{const b=e.target.closest('button[data-tipo]');if(!b)return;b.disabled=true;try{await api('',{grupo,tipo:b.dataset.tipo,estado:'Declarado',evidencia:root.querySelector(`[data-evidencia="${b.dataset.tipo}"]`).value});await cargar();mensaje('Registrado como declarado por el alumno; pendiente de verificación.');}catch(e){mensaje(e.message);b.disabled=false;}};
-root.addEventListener('click',async e=>{
+const tiene=f=>f?.captura===true||Number(f?.captura)===1;
+const estado=f=>tiene(f)?(f.estado==='Verificado'?'Verificado':'Respondido · por revisar'):(f?.estado==='Verificado'?'Verificación anterior · sin captura':'Sin captura');
+async function api(s='',d){
+ const r=await fetch(window.apiUrl('/api/seguimiento-estadia/formularios'+s),d?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}:{});
+ let v={};try{v=await r.json();}catch(_){}
+ if(!r.ok)throw Error(v.mensaje||('No se pudo consultar el servidor (HTTP '+r.status+').'));
+ return v;
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const root=document.getElementById('formulariosGrupo');if(!root)return;
+ let registros=[],consultado=false;
+ root.innerHTML='<h2>Formularios UPT · Capturas de respuesta</h2><p>Abre los formularios de tu grupo y sube una captura de pantalla de que sí respondiste cada uno. Administración revisará tus capturas.</p><button class="pmo-button secondary" id="actualizarForm">Actualizar estados</button><p id="mensajeForm" role="status"></p><div id="tarjetasForm"></div><div id="revisionForm"></div>';
+ const mensaje=t=>root.querySelector('#mensajeForm').textContent=t;
+ function pintar(){
+ root.querySelector('#tarjetasForm').innerHTML=Object.entries(urls).map(([grupo,codigos])=>'<section aria-label="Grupo '+grupo+'"><h3>Grupo '+grupo+'</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px">'+tipos.map((tipo,i)=>{
+ const f=registros.find(x=>x.grupo===grupo&&x.tipo===tipo),bloqueado=f?.estado==='Verificado',key=grupo+'/'+tipo;
+ return '<article style="background:#142741;border:1px solid #416385;border-radius:16px;padding:20px;min-width:0"><h4>'+tipo+'</h4><p>'+esc(consultado?estado(f):'Estado sin consultar')+'</p><a class="pmo-button" target="_blank" rel="noopener noreferrer" href="https://forms.cloud.microsoft/r/'+codigos[i]+'">Abrir formulario ↗</a><label style="display:block;margin:18px 0">Subir captura de pantalla de que sí respondió<input style="display:block;max-width:100%;margin-top:10px" type="file" accept="image/png,image/jpeg" data-captura="'+key+'" '+(bloqueado?'disabled':'')+'></label><p>PNG o JPG · máximo 3 MB</p><button class="pmo-button" data-subir="'+key+'" '+(bloqueado?'disabled':'')+'>Subir captura</button> '+(tiene(f)?'<button class="pmo-button secondary" data-ver="'+f.id_usuario+'/'+key+'">Ver captura</button>':'')+'</article>';
+ }).join('')+'</div></section>').join('');
+ }
+ async function revisar(){
+ const panel=root.querySelector('#revisionForm');
+ panel.innerHTML='<h3>Administración · Respuestas de alumnos</h3><p>Cargando respuestas…</p>';
+ try{
+ const d=await api('/todos'),filas=d.registros||[];
+ panel.innerHTML='<h3>Administración · Respuestas de alumnos</h3><p>'+filas.filter(tiene).length+' capturas recibidas · '+filas.filter(f=>tiene(f)&&f.estado==='Verificado').length+' verificadas</p><p>Respondido indica que el alumno adjuntó una captura. Administración confirma su contenido al verificarla.</p><label>Buscar alumno <input id="buscarFormulario" placeholder="Nombre del alumno"></label> <label>Grupo <select id="filtroGrupoForm"><option value="">Ambos grupos</option><option>21026IS</option><option>11026IS</option></select></label> <label>Estado <select id="filtroEstadoForm"><option value="">Todos</option><option value="respondido">Con captura</option><option value="pendiente">Sin captura</option><option value="verificado">Verificados</option></select></label><div style="overflow:auto"><table style="width:100%"><thead><tr><th>Alumno</th><th>Grupo</th><th>Formulario</th><th>Estado</th><th>Captura</th><th>Revisión</th></tr></thead><tbody>'+filas.map((f,i)=>'<tr data-fila="'+i+'"><td>'+esc(f.nombre)+'</td><td>'+esc(f.grupo||'Sin registrar')+'</td><td>'+esc(f.tipo||'Sin formularios registrados')+'</td><td>'+estado(f)+'</td><td>'+(tiene(f)?'<button class="pmo-button secondary" data-ver="'+f.id_usuario+'/'+f.grupo+'/'+f.tipo+'">Ver captura</button>':'Sin captura')+'</td><td>'+(tiene(f)?'<button class="pmo-button" data-revisar="'+i+'">'+(f.estado==='Verificado'?'Anular verificación':'Verificar captura')+'</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ const filtrar=()=>{const q=panel.querySelector('#buscarFormulario').value.toLowerCase(),g=panel.querySelector('#filtroGrupoForm').value,e=panel.querySelector('#filtroEstadoForm').value;panel.querySelectorAll('[data-fila]').forEach(tr=>{const f=filas[Number(tr.dataset.fila)];tr.hidden=!String(f.nombre||'').toLowerCase().includes(q)||(g&&f.grupo!==g)||(e==='respondido'&&!tiene(f))||(e==='pendiente'&&tiene(f))||(e==='verificado'&&(!tiene(f)||f.estado!=='Verificado'));});};
+ ['buscarFormulario','filtroGrupoForm','filtroEstadoForm'].forEach(id=>panel.querySelector('#'+id).addEventListener('input',filtrar));
+ panel.querySelectorAll('[data-revisar]').forEach(b=>b.onclick=async()=>{b.disabled=true;const f=filas[Number(b.dataset.revisar)];try{await api('',{idUsuario:String(f.id_usuario),grupo:f.grupo,tipo:f.tipo,estado:f.estado==='Verificado'?'Declarado':'Verificado'});await cargar();mensaje('Revisión guardada.');}catch(e){mensaje(e.message);}finally{b.disabled=false;}});
+ }catch(e){panel.innerHTML='<h3>Administración · Respuestas de alumnos</h3><p role="alert">'+esc(e.message)+' Pulsa Actualizar estados para reintentar.</p>';}
+ }
+ async function cargar(){const d=await api();registros=d.registros||[];consultado=true;pintar();if(d.puedeRevisar)await revisar();}
+ async function actualizar(){mensaje('Consultando estados…');try{await cargar();mensaje('Estados actualizados.');}catch(e){mensaje(e.message+' Los enlaces de ambos grupos siguen disponibles. Pulsa Actualizar estados para reintentar.');}}
+ root.querySelector('#actualizarForm').onclick=actualizar;
+ root.addEventListener('click',async e=>{
  const subir=e.target.closest('[data-subir]'),ver=e.target.closest('[data-ver]');if(!subir&&!ver)return;
  const boton=subir||ver;boton.disabled=true;
  try{if(subir){
- const tipo=subir.dataset.subir,g=grupo,f=root.querySelector(`[data-captura="${tipo}"]`).files[0];
- if(!f||!['image/png','image/jpeg'].includes(f.type)||f.size>3145728)throw Error('Selecciona una captura PNG o JPG de hasta 3 MB.');
+ const [grupo,tipo]=subir.dataset.subir.split('/'),f=root.querySelector('[data-captura="'+subir.dataset.subir+'"]').files[0];
+ if(!f||!['image/png','image/jpeg'].includes(f.type)||!f.size||f.size>3145728)throw Error('Selecciona una captura PNG o JPG de hasta 3 MB.');
  const contenido=await new Promise((resolve,reject)=>{const lector=new FileReader();lector.onload=()=>resolve(String(lector.result).split(',')[1]);lector.onerror=()=>reject(Error('No se pudo leer la captura.'));lector.readAsDataURL(f);});
- await api('/captura',{grupo:g,tipo,contenido});await cargar();mensaje('Captura guardada. Pendiente de verificación.');
+ await api('/captura',{grupo,tipo,contenido});
+ try{await cargar();mensaje('Captura guardada. Respondido · pendiente de revisión.');}catch(error){mensaje('Tu captura se guardó, pero no se pudieron actualizar los estados. Pulsa Actualizar estados.');}
  }else{
- const respuesta=await fetch(window.apiUrl('/api/seguimiento-estadia/formularios/captura/'+ver.dataset.ver));
- if(!respuesta.ok){let d=await respuesta.json();throw Error(d.mensaje||'No se pudo abrir la captura.');}
- const url=URL.createObjectURL(await respuesta.blob()),dialogo=document.createElement('dialog');dialogo.style.cssText='max-width:95vw;max-height:90vh;background:#142741;color:white;border:1px solid #416385;border-radius:16px;padding:20px';
+ const r=await fetch(window.apiUrl('/api/seguimiento-estadia/formularios/captura/'+ver.dataset.ver));if(!r.ok)throw Error('No se pudo abrir la captura (HTTP '+r.status+').');
+ const url=URL.createObjectURL(await r.blob()),dialogo=document.createElement('dialog');dialogo.style.cssText='max-width:95vw;max-height:90vh;background:#142741;color:white;border:1px solid #416385;border-radius:16px;padding:20px';
  const cerrar=document.createElement('button');cerrar.textContent='Cerrar captura';cerrar.onclick=()=>dialogo.close();const imagen=document.createElement('img');imagen.src=url;imagen.alt='Captura de respuesta del formulario';imagen.style.cssText='display:block;max-width:85vw;max-height:75vh;object-fit:contain;margin-top:12px';dialogo.append(cerrar,imagen);document.body.append(dialogo);dialogo.addEventListener('close',()=>{URL.revokeObjectURL(url);dialogo.remove();},{once:true});dialogo.showModal();
- }
- }catch(error){mensaje(error.message);}finally{boton.disabled=false;}
+ }}catch(error){mensaje(error.message);}finally{boton.disabled=false;}
+ });
+ pintar();actualizar();
 });
-try{await cargar();}catch(e){mensaje(e.message);}
-});})();
+})();

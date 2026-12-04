@@ -27,4 +27,17 @@ class FormularioCapturasTest {
  @Test void otroAlumnoNoPuedeLeer(){assertEquals(403,c.verCaptura(8,"21026IS","FO-EST-07",7).getStatusCode().value());verifyNoInteractions(jdbc);}
  @Test void propietarioPuedeLeer(){byte[] contenido={1,2,3};when(jdbc.queryForList(startsWith("SELECT contenido"),eq(7),eq("21026IS"),eq("FO-EST-07"))).thenReturn(List.of(Map.of("contenido",contenido,"mime","image/png")));var r=c.verCaptura(7,"21026IS","FO-EST-07",7);assertEquals(200,r.getStatusCode().value());assertArrayEquals(contenido,(byte[])r.getBody());assertEquals("no-store",r.getHeaders().getFirst("Cache-Control"));}
  @Test void sinSesion(){assertEquals(401,c.verCaptura(7,"21026IS","FO-EST-07",null).getStatusCode().value());verifyNoInteractions(jdbc);}
+
+ @Test void declararSinCapturaNoCuentaComoRespuesta(){
+ when(usuarios.existsById(7)).thenReturn(true);
+ assertEquals(400,c.guardarFormulario(7,Map.of("grupo","21026IS","tipo","FO-EST-02","estado","Declarado","evidencia","texto antiguo")).getStatusCode().value());
+ verify(jdbc,never()).update(startsWith("INSERT INTO pmo_formularios_grupo"),any(),any(),any(),any(),any(),any());
+ }
+ @Test void adminVerificaConCapturaSinReferencia(){
+ Usuario u=usuarios.findById(7).orElseThrow();u.getRol().setNombre("Administrador");
+ when(usuarios.existsById(9)).thenReturn(true);
+ when(jdbc.queryForList(startsWith("SELECT id_usuario FROM pmo_formularios_capturas"),eq(9),eq("11026IS"),eq("FO-EST-08"))).thenReturn(List.of(Map.of("id_usuario",9)));
+ assertEquals(200,c.guardarFormulario(7,Map.of("idUsuario","9","grupo","11026IS","tipo","FO-EST-08","estado","Verificado")).getStatusCode().value());
+ verify(jdbc).update(startsWith("INSERT INTO pmo_formularios_grupo"),eq(9),eq("11026IS"),eq("FO-EST-08"),eq("Verificado"),eq("Captura de respuesta adjunta"),eq(7));
+ }
 }

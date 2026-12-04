@@ -120,7 +120,11 @@ public class SeguimientoEstadiaController {
         if(d.containsKey("idUsuario")){if(!admin)return error(HttpStatus.FORBIDDEN,"No puedes modificar otro alumno.");try{objetivo=Integer.valueOf(d.get("idUsuario"));}catch(Exception e){return error(HttpStatus.BAD_REQUEST,"Alumno no válido.");}}
         if(!usuarioRepository.existsById(objetivo))return error(HttpStatus.NOT_FOUND,"Alumno no encontrado.");
         if(!Set.of("Pendiente","Declarado","Verificado").contains(Objects.toString(estado,""))||(!admin&&"Verificado".equals(estado)))return error(HttpStatus.FORBIDDEN,"Estado no permitido.");
-        if(evidencia.length()>1000||(!"Pendiente".equals(estado)&&evidencia.isBlank()))return error(HttpStatus.BAD_REQUEST,"Indica el comprobante o referencia de la respuesta (máximo 1000 caracteres).");
+        if(!"Pendiente".equals(estado)){
+            if(jdbc.queryForList("SELECT id_usuario FROM pmo_formularios_capturas WHERE id_usuario=? AND grupo=? AND tipo=?",objetivo,grupo,tipo).isEmpty())
+                return error(HttpStatus.BAD_REQUEST,"Sube una captura de pantalla de que sí respondiste el formulario.");
+            evidencia="Captura de respuesta adjunta";
+        }
         if(!admin&&!jdbc.queryForList("SELECT id_usuario FROM pmo_formularios_grupo WHERE id_usuario=? AND grupo=? AND tipo=? AND estado='Verificado'",objetivo,grupo,tipo).isEmpty())return error(HttpStatus.CONFLICT,"Administración ya verificó el formulario.");
         jdbc.update("INSERT INTO pmo_formularios_grupo(id_usuario,grupo,tipo,estado,evidencia,actualizado,revisor) VALUES(?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE estado=VALUES(estado),evidencia=VALUES(evidencia),actualizado=NOW(),revisor=VALUES(revisor)",objetivo,grupo,tipo,estado,evidencia,admin?id:null);
         return ResponseEntity.ok(Map.of("mensaje","Seguimiento guardado."));
