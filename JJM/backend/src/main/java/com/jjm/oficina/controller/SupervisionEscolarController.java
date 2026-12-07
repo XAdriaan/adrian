@@ -112,9 +112,18 @@ public class SupervisionEscolarController {
 
                 : leerCertificados(cursos.getFirst().get("detalleJson"));
 
+        var tareas = jdbc.queryForList("""
+                SELECT DISTINCT p.nombre proyecto,t.id_tarea idTarea,t.titulo,
+                (SELECT e.estado FROM pmo_entregas_tareas e WHERE e.id_tarea=t.id_tarea AND e.id_usuario=? ORDER BY e.id DESC LIMIT 1) entrega
+                FROM miembros_proyecto mp JOIN miembros_equipo m ON m.id_miembro=mp.id_miembro
+                JOIN proyectos p ON p.id_proyecto=mp.id_proyecto
+                LEFT JOIN tareas t ON t.id_proyecto=p.id_proyecto AND (t.id_miembro_asignado=m.id_miembro OR t.id_miembro_asignado IS NULL)
+                WHERE m.id_usuario=? ORDER BY p.nombre,t.id_tarea
+                """,idAlumno,idAlumno);
+
         return ResponseEntity.ok(Map.of("estado", "correcto", "alumno", alumno,
 
-                "documentos", documentos, "certificados", certificados));
+                "documentos", documentos, "certificados", certificados, "tareas", tareas));
 
     }
 
@@ -266,7 +275,8 @@ public class SupervisionEscolarController {
 
                        COALESCE(p.porcentaje, 0) AS porcentajeCursos,
 
-                       (SELECT COUNT(*) FROM documentos_usuario d WHERE d.id_usuario=u.id_usuario) AS totalDocumentos
+                       (SELECT COUNT(*) FROM documentos_usuario d WHERE d.id_usuario=u.id_usuario) AS totalDocumentos,
+                       (SELECT COALESCE(SUM(h.horas_trabajadas),0) FROM registros_horas h JOIN miembros_equipo mh ON mh.id_miembro=h.id_miembro WHERE mh.id_usuario=u.id_usuario) AS horasAcumuladas
 
                 FROM usuarios u LEFT JOIN roles r ON r.id_rol=u.id_rol
 

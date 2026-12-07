@@ -1,6 +1,11 @@
 "use strict";
 
 let alumnosEscolar = [];
+const destacadosEscolar = ['JONATHAN ADRIAN FLORES MORALES','ADRIAN VILLEGAS SIERRA','JOSHUA MISAEL ANGEL ZAMORA','EDGAR IVAN CASTAÑEDA JUAREZ','RODRIGO PEREZ TAPIA'];
+const claveNombreEscolar = n => escolarNormalizar(n).split(/\s+/).sort().join(' ');
+const destacarEscolar = n => destacadosEscolar.some(x=>claveNombreEscolar(x)===claveNombreEscolar(n));
+const semaforoEscolar = (ok,texto) => '<span style="display:inline-block;padding:6px 10px;border-radius:8px;background:'+(ok?'#134e38':'#632b32')+';color:'+(ok?'#a7f3d0':'#fecdd3')+'">'+escolarEscapar(texto)+'</span>';
+
 
 let alumnoActividadEscolar=null;
 
@@ -134,7 +139,7 @@ function renderizarAlumnosEscolar() {
 
         const p = escolarPeriodo(a);
 
-        return `<tr><td><strong>${escolarEscapar(a.nombre)}</strong><small>${escolarEscapar(a.correo)}</small><small>Matrícula: ${escolarEscapar(a.matricula || "Sin registrar")}</small><small>${escolarEscapar(a.estado)}</small></td><td>${escolarEscapar(p.nombre)}${p.anio ? `<small>${escolarEscapar(p.anio)}</small>` : ""}</td><td>${Number(a.totalDocumentos) || 0}</td><td>${Number(a.cursosCompletados) || 0} de ${Number(a.totalCursos) || 26}</td><td><button type="button" data-alumno="${escolarEscapar(a.idUsuario)}">Ver seguimiento</button></td></tr>`;
+        return `<tr><td><strong style="${destacarEscolar(a.nombre)?'color:#86efac;background:#14532d;padding:5px;border-radius:6px':''}">${escolarEscapar(a.nombre)}</strong><small>${escolarEscapar(a.correo)}</small><small>Matrícula: ${escolarEscapar(a.matricula || "Sin registrar")}</small><small>${escolarEscapar(a.estado)}</small></td><td>${escolarEscapar(p.nombre)}${p.anio ? `<small>${escolarEscapar(p.anio)}</small>` : ""}</td><td>${Number(a.totalDocumentos) || 0}<small>${semaforoEscolar(Number(a.horasAcumuladas)>=600, (Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')}</small></td><td>${Number(a.cursosCompletados) || 0} de ${Number(a.totalCursos) || 26}</td><td><button type="button" data-alumno="${escolarEscapar(a.idUsuario)}">Ver seguimiento</button></td></tr>`;
 
     }).join("") : '<tr><td colspan="5">No hay alumnos para los filtros seleccionados.</td></tr>';
 
@@ -190,6 +195,17 @@ async function abrirExpedienteEscolar(id) {
 
             : '<tr><td colspan="4">El alumno todavía no tiene certificados de cursos registrados.</td></tr>';
 
+        let resumen=escolarEl('resumenSeguimientoEscolar');
+        if(!resumen){resumen=document.createElement('div');resumen.id='resumenSeguimientoEscolar';escolarEl('nombreExpedienteEscolar').after(resumen);}
+        resumen.innerHTML='<h3>Cartas del alumno</h3>'+['presentacion','aceptacion','termino'].map(tipo=>{
+            const d=datos.documentos.find(x=>escolarNormalizar(x.tipoDocumento).includes(tipo));
+            return semaforoEscolar(!!d,'Carta de '+tipo+': '+(d?d.estado:'Sin entregar'));
+        }).join(' ')+'<h3>Horas acumuladas</h3>'+semaforoEscolar(Number(a.horasAcumuladas)>=600,(Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')+
+        '<h3>Proyectos y tareas asignadas</h3><p>Verde: entrega registrada o aprobada. Rojo: pendiente, devuelta o anulada. Los reportes diarios no sustituyen la entrega.</p>'+
+        (datos.tareas||[]).map(t=>'<p><strong>'+escolarEscapar(t.proyecto)+'</strong> · '+escolarEscapar(t.titulo||'Sin tareas asignadas')+' '+(t.idTarea?semaforoEscolar(['Entregada','Aprobada'].includes(t.entrega),t.entrega||'Sin entregar'):'')+'</p>').join('')+
+        '<h3>Cursos: '+(Number(a.cursosCompletados)||0)+' de 26</h3>'+Array.from({length:26},(_,i)=>{
+            const c=datos.certificados[i];return semaforoEscolar(c?.completado===true,c?.nombreCurso||'Curso '+(i+1)+' · sin registro');
+        }).join(' ');
         escolarEl("expedienteEscolar").hidden = false;
 
         mensajeEscolar();
