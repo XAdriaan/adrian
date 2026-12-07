@@ -47,4 +47,12 @@ class FormularioCapturasTest {
  .perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/seguimiento-estadia/formularios").header("X-Usuario-Id","7"))
  .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
  }
+
+ @Test void consultasAlumnoYAdministradorComparanConMismaCollation(){
+ c.formularios(7);
+ verify(jdbc).queryForList(contains("c.grupo COLLATE utf8mb4_unicode_ci=f.grupo COLLATE utf8mb4_unicode_ci AND c.tipo COLLATE utf8mb4_unicode_ci=f.tipo COLLATE utf8mb4_unicode_ci"),eq(7));
+ usuarios.findById(7).orElseThrow().getRol().setNombre("Administrador");
+ c.todosFormularios(7);
+ verify(jdbc).queryForList(contains("c.grupo COLLATE utf8mb4_unicode_ci=f.grupo COLLATE utf8mb4_unicode_ci AND c.tipo COLLATE utf8mb4_unicode_ci=f.tipo COLLATE utf8mb4_unicode_ci"));
+ }
 }

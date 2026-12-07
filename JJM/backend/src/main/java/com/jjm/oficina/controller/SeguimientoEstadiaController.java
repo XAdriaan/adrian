@@ -72,10 +72,10 @@ public class SeguimientoEstadiaController {
     }
 
     @PostConstruct public void prepararFormulariosGrupo(){
-        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_grupo(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,estado VARCHAR(30) NOT NULL,evidencia VARCHAR(1000) NOT NULL,actualizado DATETIME NOT NULL,revisor INT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_grupo(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,estado VARCHAR(30) NOT NULL,evidencia VARCHAR(1000) NOT NULL,actualizado DATETIME NOT NULL,revisor INT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
     @PostConstruct public void prepararCapturasFormularios(){
-        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_capturas(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,contenido MEDIUMBLOB NOT NULL,mime VARCHAR(30) NOT NULL,actualizado DATETIME NOT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_formularios_capturas(id_usuario INT NOT NULL,grupo VARCHAR(10) NOT NULL,tipo VARCHAR(10) NOT NULL,contenido MEDIUMBLOB NOT NULL,mime VARCHAR(30) NOT NULL,actualizado DATETIME NOT NULL,PRIMARY KEY(id_usuario,grupo,tipo)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
     @PutMapping("/formularios/captura") @Transactional
     public ResponseEntity<?> subirCaptura(@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Map<String,String> d){
@@ -112,12 +112,12 @@ public class SeguimientoEstadiaController {
 
     @GetMapping("/formularios") public ResponseEntity<?> formularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
-        return ResponseEntity.ok(Map.of("puedeRevisar",esAdministrador(u),"registros",jdbc.queryForList("SELECT f.*,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo=f.grupo AND c.tipo=f.tipo) captura FROM pmo_formularios_grupo f WHERE id_usuario=?",id)));
+        return ResponseEntity.ok(Map.of("puedeRevisar",esAdministrador(u),"registros",jdbc.queryForList("SELECT f.*,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo COLLATE utf8mb4_unicode_ci=f.grupo COLLATE utf8mb4_unicode_ci AND c.tipo COLLATE utf8mb4_unicode_ci=f.tipo COLLATE utf8mb4_unicode_ci) captura FROM pmo_formularios_grupo f WHERE id_usuario=?",id)));
     }
     @GetMapping("/formularios/todos") public ResponseEntity<?> todosFormularios(@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
         if(!esAdministrador(u))return error(HttpStatus.FORBIDDEN,"Solo administración puede revisar los formularios.");
-        return ResponseEntity.ok(Map.of("registros",jdbc.queryForList("SELECT u.id_usuario,CONCAT_WS(' ',u.nombre,u.apellido_paterno,u.apellido_materno) nombre,f.grupo,f.tipo,f.estado,f.evidencia,f.actualizado,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo=f.grupo AND c.tipo=f.tipo) captura FROM usuarios u JOIN roles r ON r.id_rol=u.id_rol LEFT JOIN pmo_formularios_grupo f ON f.id_usuario=u.id_usuario WHERE LOWER(r.nombre) IN ('alumno','alumna','estudiante','colaborador','estudiante pmo') ORDER BY nombre,f.grupo,f.tipo")));
+        return ResponseEntity.ok(Map.of("registros",jdbc.queryForList("SELECT u.id_usuario,CONCAT_WS(' ',u.nombre,u.apellido_paterno,u.apellido_materno) nombre,f.grupo,f.tipo,f.estado,f.evidencia,f.actualizado,EXISTS(SELECT 1 FROM pmo_formularios_capturas c WHERE c.id_usuario=f.id_usuario AND c.grupo COLLATE utf8mb4_unicode_ci=f.grupo COLLATE utf8mb4_unicode_ci AND c.tipo COLLATE utf8mb4_unicode_ci=f.tipo COLLATE utf8mb4_unicode_ci) captura FROM usuarios u JOIN roles r ON r.id_rol=u.id_rol LEFT JOIN pmo_formularios_grupo f ON f.id_usuario=u.id_usuario WHERE LOWER(r.nombre) IN ('alumno','alumna','estudiante','colaborador','estudiante pmo') ORDER BY nombre,f.grupo,f.tipo")));
     }
     @PutMapping("/formularios") public ResponseEntity<?> guardarFormulario(@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Map<String,String> d){
         Usuario u=obtenerUsuario(id);if(u==null||!"Activo".equalsIgnoreCase(u.getEstado()))return error(HttpStatus.UNAUTHORIZED,"Inicia sesión.");
