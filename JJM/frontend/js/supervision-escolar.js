@@ -139,7 +139,7 @@ function renderizarAlumnosEscolar() {
 
         const p = escolarPeriodo(a);
 
-        return `<tr><td><strong style="${destacarEscolar(a.nombre)?'color:#86efac;background:#14532d;padding:5px;border-radius:6px':''}">${escolarEscapar(a.nombre)}</strong><small>${escolarEscapar(a.correo)}</small><small>Matrícula: ${escolarEscapar(a.matricula || "Sin registrar")}</small><small>${escolarEscapar(a.estado)}</small></td><td>${escolarEscapar(p.nombre)}${p.anio ? `<small>${escolarEscapar(p.anio)}</small>` : ""}</td><td>${Number(a.totalDocumentos) || 0}<small>${semaforoEscolar(Number(a.horasAcumuladas)>=600, (Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')}</small></td><td>${Number(a.cursosCompletados) || 0} de ${Number(a.totalCursos) || 26}</td><td><button type="button" data-alumno="${escolarEscapar(a.idUsuario)}">Ver seguimiento</button></td></tr>`;
+        return `<tr><td><strong style="${destacarEscolar(a.nombre)?'color:#86efac;background:#14532d;padding:5px;border-radius:6px':''}">${escolarEscapar(a.nombre)}</strong><small>${escolarEscapar(a.correo)}</small><small>Matrícula: ${escolarEscapar(a.matricula || "Sin registrar")}</small><small>${escolarEscapar(a.estado)}</small></td><td>${escolarEscapar(p.nombre)}${p.anio ? `<small>${escolarEscapar(p.anio)}</small>` : ""}</td><td>${Number(a.totalDocumentos) || 0}<small>${semaforoEscolar(a.validacionAdministrativa||Number(a.horasAcumuladas)>=600, (Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')}</small></td><td>${Number(a.cursosCompletados) || 0} de ${Number(a.totalCursos) || 26}</td><td><button type="button" data-alumno="${escolarEscapar(a.idUsuario)}">Ver seguimiento</button></td></tr>`;
 
     }).join("") : '<tr><td colspan="5">No hay alumnos para los filtros seleccionados.</td></tr>';
 
@@ -197,14 +197,14 @@ async function abrirExpedienteEscolar(id) {
 
         let resumen=escolarEl('resumenSeguimientoEscolar');
         if(!resumen){resumen=document.createElement('div');resumen.id='resumenSeguimientoEscolar';escolarEl('nombreExpedienteEscolar').after(resumen);}
-        resumen.innerHTML='<h3>Cartas del alumno</h3>'+['presentacion','aceptacion','termino'].map(tipo=>{
+        resumen.innerHTML=(a.validacionAdministrativa?'<p>'+escolarEscapar(a.motivoValidacion)+'</p>':'')+'<h3>Cartas del alumno</h3>'+['presentacion','aceptacion','termino'].map(tipo=>{
             const d=datos.documentos.find(x=>escolarNormalizar(x.tipoDocumento).includes(tipo));
-            return semaforoEscolar(!!d,'Carta de '+tipo+': '+(d?d.estado:'Sin entregar'));
-        }).join(' ')+'<h3>Horas acumuladas</h3>'+semaforoEscolar(Number(a.horasAcumuladas)>=600,(Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')+
+            return semaforoEscolar(a.validacionAdministrativa||!!d,'Carta de '+tipo+': '+(a.validacionAdministrativa?'Validada administrativamente':d?d.estado:'Sin entregar'));
+        }).join(' ')+'<h3>Horas acumuladas</h3>'+semaforoEscolar(a.validacionAdministrativa||Number(a.horasAcumuladas)>=600,(Number(a.horasAcumuladas)||0).toFixed(1)+' / 600 horas')+
         '<h3>Proyectos y tareas asignadas</h3><p>Verde: entrega registrada o aprobada. Rojo: pendiente, devuelta o anulada. Los reportes diarios no sustituyen la entrega.</p>'+
-        (datos.tareas||[]).map(t=>'<p><strong>'+escolarEscapar(t.proyecto)+'</strong> · '+escolarEscapar(t.titulo||'Sin tareas asignadas')+' '+(t.idTarea?semaforoEscolar(['Entregada','Aprobada'].includes(t.entrega),t.entrega||'Sin entregar'):'')+'</p>').join('')+
+        (datos.tareas||[]).map(t=>'<p><strong>'+escolarEscapar(t.proyecto)+'</strong> · '+escolarEscapar(t.titulo||'Sin tareas asignadas')+' '+(t.idTarea?semaforoEscolar(a.validacionAdministrativa||['Entregada','Aprobada'].includes(t.entrega),a.validacionAdministrativa?'Entrega validada administrativamente':t.entrega||'Sin entregar'):'')+'</p>').join('')+
         '<h3>Cursos: '+(Number(a.cursosCompletados)||0)+' de 26</h3>'+Array.from({length:26},(_,i)=>{
-            const c=datos.certificados[i];return semaforoEscolar(c?.completado===true,c?.nombreCurso||'Curso '+(i+1)+' · sin registro');
+            const c=datos.certificados[i];return semaforoEscolar(a.validacionAdministrativa||c?.completado===true,(c?.nombreCurso||'Curso '+(i+1))+(a.validacionAdministrativa?' · validado administrativamente':c?.completado?'':' · pendiente'));
         }).join(' ');
         escolarEl("expedienteEscolar").hidden = false;
 
@@ -318,3 +318,10 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 });
 
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const boton=document.createElement('button');boton.type='button';boton.textContent='Descargar seguimiento en PDF';
+ boton.onclick=()=>window.print();document.querySelector('main').prepend(boton);
+ const estilo=document.createElement('style');estilo.textContent='@media print{aside,nav,button,.school-filters{display:none!important} main{margin:0!important;width:100%!important}body,.school-card,table,td,th{background:white!important;color:black!important}.school-table{overflow:visible!important}tr{break-inside:avoid}span{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}';
+ document.head.append(estilo);
+});

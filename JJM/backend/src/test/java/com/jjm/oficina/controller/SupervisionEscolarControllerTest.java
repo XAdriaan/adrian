@@ -153,4 +153,15 @@ class SupervisionEscolarControllerTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.mes").value("2026-11"));
         verify(jdbc).queryForList(contains("FROM pmo_entregas_tareas"),eq(10),eq(java.time.LocalDate.of(2026,11,1)),eq(java.time.LocalDate.of(2026,12,1)));
     }
+
+    @Test void regularizacionReconoceNombreInvertidoYNoTocaDuplicados(){
+        when(jdbc.queryForList(startsWith("SELECT id_usuario,CONCAT_WS"))).thenReturn(List.of(
+            Map.of("id_usuario",20,"nombre","Villegas Sierra Adrián"),
+            Map.of("id_usuario",21,"nombre","Rodrigo Perez Tapia"),
+            Map.of("id_usuario",22,"nombre","Rodrigo Perez Tapia")));
+        new SupervisionEscolarController(jdbc,usuarios,permisos,mapper).prepararRegularizaciones();
+        verify(jdbc).update(startsWith("INSERT IGNORE INTO pmo_regularizacion_escolar"),eq(20),eq(600),contains("Finalización administrativa"));
+        verify(jdbc,never()).update(startsWith("INSERT IGNORE INTO pmo_regularizacion_escolar"),eq(21),any(),any());
+        verify(jdbc,never()).update(startsWith("INSERT IGNORE INTO pmo_regularizacion_escolar"),eq(22),any(),any());
+    }
 }

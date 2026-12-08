@@ -24,8 +24,12 @@ public class CanalProyectoController {
     public CanalProyectoController(JdbcTemplate jdbc,UsuarioRepository usuarios,ProyectoRepository proyectos,MiembroEquipoRepository miembros,MiembroProyectoRepository asignaciones,PermisosService permisos,ReportesDiariosService diarios,AsistenciaAutomaticaService asistencia){this.jdbc=jdbc;this.usuarios=usuarios;this.proyectos=proyectos;this.miembros=miembros;this.asignaciones=asignaciones;this.permisos=permisos;this.diarios=diarios;this.asistencia=asistencia;}
     @PostConstruct public void preparar(){
         jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_proyecto_carpetas (id BIGINT AUTO_INCREMENT PRIMARY KEY,id_proyecto INT NOT NULL,nombre VARCHAR(80) NOT NULL, UNIQUE KEY uk_carpeta_proyecto(id_proyecto,nombre)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_proyecto_archivos (id BIGINT AUTO_INCREMENT PRIMARY KEY,id_proyecto INT NOT NULL,carpeta VARCHAR(80) NOT NULL,nombre VARCHAR(180) NOT NULL,mime VARCHAR(120) NOT NULL,contenido MEDIUMBLOB NOT NULL,bytes INT NOT NULL,sha256 CHAR(64) NOT NULL,id_usuario INT NOT NULL,fecha DATETIME NOT NULL,eliminado BOOLEAN NOT NULL DEFAULT FALSE,KEY idx_archivos_proyecto(id_proyecto,eliminado),KEY idx_archivos_firma(id_proyecto,sha256)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_proyecto_archivos (id BIGINT AUTO_INCREMENT PRIMARY KEY,id_proyecto INT NOT NULL,carpeta VARCHAR(80) NOT NULL,nombre VARCHAR(180) NOT NULL,mime VARCHAR(120) NOT NULL,contenido LONGBLOB NOT NULL,bytes INT NOT NULL,sha256 CHAR(64) NOT NULL,id_usuario INT NOT NULL,fecha DATETIME NOT NULL,eliminado BOOLEAN NOT NULL DEFAULT FALSE,KEY idx_archivos_proyecto(id_proyecto,eliminado),KEY idx_archivos_firma(id_proyecto,sha256)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_calendario_proyecto (id_proyecto INT NOT NULL,fecha DATE NOT NULL,laboral BOOLEAN NOT NULL,motivo VARCHAR(250) NOT NULL,id_usuario INT NOT NULL,actualizado DATETIME NOT NULL,PRIMARY KEY(id_proyecto,fecha)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+    @PostConstruct public void ampliarArchivos(){
+        String tipo=jdbc.queryForObject("SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='pmo_proyecto_archivos' AND COLUMN_NAME='contenido'",String.class);
+        if(tipo!=null&&!"longblob".equalsIgnoreCase(tipo))jdbc.execute("ALTER TABLE pmo_proyecto_archivos MODIFY contenido LONGBLOB NOT NULL");
     }
     boolean admin(Usuario u){return permisos.esSuperadministrador(u)||permisos.esAdministradorBase(u);}
     private boolean consulta(Usuario u){String r=String.valueOf(u.getRol()==null?"":u.getRol().getNombre()).toLowerCase(Locale.ROOT);return Set.of("directivo","directivo escolar","supervisor").contains(r);}
@@ -50,9 +54,9 @@ public class CanalProyectoController {
     public record Archivo(String carpeta,String nombre,String base64){}
     @PostMapping("/archivos") public Map<String,Object> subir(@PathVariable Integer proyecto,@RequestBody Archivo entrada,@RequestHeader(value="X-Usuario-Id",required=false) Integer id) throws Exception {
         Usuario u=acceso(proyecto,id);escritura(proyecto,u);String nombre=limpiar(entrada.nombre(),180).replaceAll("[\\\\/:*?\"<>|]","_");String c=carpeta(proyecto,entrada.carpeta());
-        if(nombre.isBlank()||entrada.base64()==null||entrada.base64().length()>5_592_410)throw fallo(400,"Cada archivo admite hasta 4 MB.");
+        if(nombre.isBlank()||entrada.base64()==null||entrada.base64().length()>69_905_068)throw fallo(400,"Cada archivo admite hasta 50 MB.");
         byte[] bytes;try{bytes=Base64.getDecoder().decode(entrada.base64());}catch(IllegalArgumentException e){throw fallo(400,"El archivo no se pudo leer.");}
-        if(bytes.length==0||bytes.length>4*1024*1024)throw fallo(400,"Cada archivo admite hasta 4 MB.");
+        if(bytes.length==0||bytes.length>50*1024*1024)throw fallo(400,"Cada archivo admite hasta 50 MB.");
         String extension=nombre.contains(".")?nombre.substring(nombre.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";
         Map<String,String> tipos=Map.of("pdf","application/pdf","docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document","xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","pptx","application/vnd.openxmlformats-officedocument.presentationml.presentation","png","image/png","jpg","image/jpeg","jpeg","image/jpeg","webp","image/webp","txt","text/plain","csv","text/csv");
         if(!tipos.containsKey(extension))throw fallo(400,"Admite PDF, DOCX, XLSX, PPTX, PNG, JPG, WebP, TXT y CSV.");

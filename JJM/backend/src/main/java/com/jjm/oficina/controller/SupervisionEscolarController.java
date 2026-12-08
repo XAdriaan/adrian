@@ -56,6 +56,29 @@ public class SupervisionEscolarController {
 
 
 
+    @jakarta.annotation.PostConstruct public void prepararRegularizaciones(){
+        jdbc.execute("CREATE TABLE IF NOT EXISTS pmo_regularizacion_escolar (id_usuario INT PRIMARY KEY,horas DECIMAL(10,2) NULL,motivo VARCHAR(500) NOT NULL,fecha DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        var alumnos=jdbc.queryForList("SELECT id_usuario,CONCAT_WS(' ',nombre,apellido_paterno,apellido_materno) nombre FROM usuarios");
+        for(String nombre:List.of("Jonathan Adrian Flores Morales","Adrian Villegas Sierra","Joshua Misael Angel Zamora","Edgar Ivan Castañeda Juarez","Rodrigo Perez Tapia")){
+            var coincidencias=alumnos.stream().filter(a->claveRegularizacion(nombre).equals(claveRegularizacion(String.valueOf(a.get("nombre"))))).toList();
+            if(coincidencias.size()==1)jdbc.update("INSERT IGNORE INTO pmo_regularizacion_escolar(id_usuario,horas,motivo,fecha) VALUES(?,?,?,NOW())",coincidencias.getFirst().get("id_usuario"),nombre.equals("Adrian Villegas Sierra")?600:null,"Finalización administrativa solicitada el 7 de diciembre de 2026: cartas, 26 cursos y tareas. No sustituye archivos de evidencia.");
+        }
+    }
+    private static String claveRegularizacion(String nombre){
+        String n=Normalizer.normalize(nombre,Normalizer.Form.NFD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT);
+        return Arrays.stream(n.trim().split("\\s+")).sorted().collect(java.util.stream.Collectors.joining(" "));
+    }
+    private Map<String,Object> regularizar(Map<String,Object> alumno){
+        var salida=new LinkedHashMap<String,Object>(alumno);
+        var filas=jdbc.queryForList("SELECT horas,motivo,fecha FROM pmo_regularizacion_escolar WHERE id_usuario=?",alumno.get("idUsuario"));
+        if(!filas.isEmpty()){
+            salida.put("validacionAdministrativa",true);salida.put("motivoValidacion",filas.getFirst().get("motivo"));
+            salida.put("cursosCompletados",26);salida.put("totalCursos",26);
+            if(filas.getFirst().get("horas")!=null){salida.put("horasRegistradas",salida.get("horasAcumuladas"));salida.put("horasAcumuladas",filas.getFirst().get("horas"));}
+        }
+        return salida;
+    }
+
     @GetMapping
 
     public ResponseEntity<?> listar(@RequestHeader(value="X-Usuario-Id", required=false) Integer id) {
@@ -68,7 +91,7 @@ public class SupervisionEscolarController {
 
                 + " ORDER BY u.nombre, u.apellido_paterno, u.id_usuario").stream()
 
-                .filter(this::esAlumno).toList();
+                .filter(this::esAlumno).map(this::regularizar).toList();
 
         return ResponseEntity.ok(Map.of("estado", "correcto", "alumnos", alumnos));
 
@@ -247,7 +270,7 @@ public class SupervisionEscolarController {
 
         return jdbc.queryForList(consultaAlumnos() + " WHERE u.id_usuario=?", id).stream()
 
-                .filter(this::esAlumno).findFirst().orElse(null);
+                .filter(this::esAlumno).map(this::regularizar).findFirst().orElse(null);
 
     }
 
