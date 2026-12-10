@@ -1,0 +1,28 @@
+
+.membrete-seguimiento{display:none}
+@media print{
+ @page{size:A4 landscape;margin:12mm}
+ html,body,.school-layout,.school-main{display:block!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;overflow:visible!important}
+ body,body *{color:#000!important;text-shadow:none!important;box-shadow:none!important;-webkit-text-fill-color:#000!important}
+ body,main,section,article,header,div,table,thead,tbody,tr,td,th,span,strong,small,details,summary{background:transparent!important;background-image:none!important}
+ body{background:#fff!important;font:10pt Arial,sans-serif!important}
+ aside,nav,button,input,select,label,.school-filters,.school-heading,.school-brand,.back-link,[hidden]{display:none!important}
+ .membrete-seguimiento{display:flex!important;position:static;height:22mm;margin-bottom:6mm;break-inside:avoid;align-items:center;gap:7mm;border-bottom:2px solid #163b65;padding-bottom:2mm}
+ .membrete-seguimiento img{display:block!important;width:32mm;height:20mm;object-fit:contain}
+ .membrete-seguimiento div{font:10pt Arial,sans-serif;line-height:1.6}
+ .membrete-seguimiento strong{font-size:12pt}
+ .school-card{border:0!important;border-radius:0!important;padding:0!important;margin:0 0 6mm!important}
+ .school-table,details,details>div{max-height:none!important;height:auto!important;overflow:visible!important}
+ table{width:100%!important;border-collapse:collapse!important;table-layout:auto!important;font-size:9pt!important}
+ thead{display:table-header-group}tr{break-inside:avoid}
+ th,td{padding:3mm!important;border-bottom:1px solid #666!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ th{font-weight:700!important;border-bottom:2px solid #000!important}
+ 
+ td small{display:block!important;font-size:8pt!important;line-height:1.4!important}
+ h2,h3,h4,summary{break-after:avoid;font-weight:700!important}
+ .school-summary{display:flex!important;gap:8mm!important;margin:0 0 6mm!important}
+ .school-summary article{border:1px solid #555!important;padding:3mm!important}
+ span[style*="background"]{border:1px solid #777!important;border-radius:3px!important;padding:2px 4px!important}
+ a{color:#000!important;text-decoration:none!important}
+}
+

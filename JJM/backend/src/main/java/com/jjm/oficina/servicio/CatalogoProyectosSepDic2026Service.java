@@ -293,7 +293,7 @@ public class CatalogoProyectosSepDic2026Service implements ApplicationRunner {
         }
 
         List<MiembroEquipo> asignados = alumnosAsignados(proyecto.getId());
-        if (!asignados.isEmpty() && !List.of("JJM-SD26-01","JJM-SD26-08","JJM-SD26-10","JJM-SD26-15").contains(item.codigo()))
+        if (!asignados.isEmpty() && !List.of("JJM-SD26-01","JJM-SD26-08","JJM-SD26-10","JJM-SD26-11","JJM-SD26-15").contains(item.codigo()))
             return asignados.size() == 1 ? asignados.get(0) : null;
         if (item.alumnoFuente() == null || item.alumnoFuente().isBlank()) {
             LOGGER.info(
@@ -655,6 +655,7 @@ public class CatalogoProyectosSepDic2026Service implements ApplicationRunner {
                 .trim()
                 .toLowerCase(Locale.ROOT);
 
+        base = base.replace("dana erandi hernandez fraco", "dana erandi hernandez franco");
         String sinAcentos = Normalizer.normalize(base, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");
 

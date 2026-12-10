@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  async function revisar(){
  const panel=root.querySelector('#revisionForm');
+ panel.classList.add('revision-formularios');
  panel.innerHTML='<h3>Administración · Respuestas de alumnos</h3><p>Cargando respuestas…</p>';
  try{
  const d=await api('/todos'),filas=d.registros||[];filasRevision=filas;

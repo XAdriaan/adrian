@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class OficinaProyectosApplication {
 
     public static void main(String[] args) {
-        tools.jackson.core.StreamReadConstraints.overrideDefaultStreamReadConstraints(tools.jackson.core.StreamReadConstraints.builder().maxStringLength(72_000_000).build());
+        tools.jackson.core.StreamReadConstraints.overrideDefaultStreamReadConstraints(tools.jackson.core.StreamReadConstraints.builder().maxStringLength(145_000_000).build());
         SpringApplication.run(OficinaProyectosApplication.class, args);
     }
 }

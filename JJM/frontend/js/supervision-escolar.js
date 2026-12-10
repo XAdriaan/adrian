@@ -322,6 +322,5 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
  const boton=document.createElement('button');boton.type='button';boton.textContent='Descargar seguimiento en PDF';
  boton.onclick=()=>window.print();document.querySelector('main').prepend(boton);
- const estilo=document.createElement('style');estilo.textContent='@media print{aside,nav,button,.school-filters{display:none!important} main{margin:0!important;width:100%!important}body,.school-card,table,td,th{background:white!important;color:black!important}.school-table{overflow:visible!important}tr{break-inside:avoid}span{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4 landscape;margin:12mm}}';
- document.head.append(estilo);
+
 });

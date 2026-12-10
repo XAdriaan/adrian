@@ -16,7 +16,8 @@ public class EntregasTareasController {
     private final JdbcTemplate db;
     private final CanalProyectoController canales;
     public EntregasTareasController(JdbcTemplate db, CanalProyectoController canales){this.db=db;this.canales=canales;}
-    @PostConstruct public void preparar(){db.execute("CREATE TABLE IF NOT EXISTS pmo_entregas_tareas (id BIGINT AUTO_INCREMENT PRIMARY KEY,id_proyecto INT NOT NULL,id_tarea INT NOT NULL,id_usuario INT NOT NULL,comentario TEXT NOT NULL,nombre VARCHAR(180),contenido MEDIUMBLOB,estado VARCHAR(20) NOT NULL DEFAULT 'Entregada',observaciones TEXT,id_revisor INT,entregado DATETIME NOT NULL,revisado DATETIME,KEY idx_entregas_tarea(id_proyecto,id_tarea,id_usuario,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");}
+    @PostConstruct public void preparar(){db.execute("CREATE TABLE IF NOT EXISTS pmo_entregas_tareas (id BIGINT AUTO_INCREMENT PRIMARY KEY,id_proyecto INT NOT NULL,id_tarea INT NOT NULL,id_usuario INT NOT NULL,comentario TEXT NOT NULL,nombre VARCHAR(180),contenido LONGBLOB,estado VARCHAR(20) NOT NULL DEFAULT 'Entregada',observaciones TEXT,id_revisor INT,entregado DATETIME NOT NULL,revisado DATETIME,KEY idx_entregas_tarea(id_proyecto,id_tarea,id_usuario,id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");}
+    @PostConstruct public void ampliarArchivo(){ String tipo=db.queryForObject("SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='pmo_entregas_tareas' AND COLUMN_NAME='contenido'",String.class); if(!"longblob".equalsIgnoreCase(tipo))db.execute("ALTER TABLE pmo_entregas_tareas MODIFY contenido LONGBLOB"); }
     private static ResponseStatusException fallo(int code,String m){return new ResponseStatusException(HttpStatus.valueOf(code),m);}
     @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<?> error(ResponseStatusException e){return ResponseEntity.status(e.getStatusCode()).body(Map.of("mensaje",Objects.toString(e.getReason(),"No se pudo completar la acción")));}
     @GetMapping public Map<String,Object> listar(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id){
@@ -27,13 +28,13 @@ public class EntregasTareasController {
     public record Entrada(Integer idTarea,String comentario,String nombre,String base64){}
     static byte[] archivo(Entrada e){
         if(e.base64()==null||e.base64().isBlank())return null;
-        if(e.base64().length()>5592410)throw fallo(400,"El archivo admite hasta 4 MB.");
+        if(e.base64().length()>139810136)throw fallo(400,"El archivo admite hasta 100 MB.");
         String n=Objects.toString(e.nombre(),"");
         if(n.isBlank()||n.length()>180||n.contains("/")||n.contains("\\")||n.chars().anyMatch(c->c<32))throw fallo(400,"Nombre de archivo inválido.");
         String ext=n.substring(n.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
         if(!Set.of("pdf","docx","xlsx","pptx","png","jpg","jpeg","webp","txt","csv","zip").contains(ext))throw fallo(400,"Adjunta PDF, Office, imagen, texto o ZIP.");
         byte[] b;try{b=Base64.getDecoder().decode(e.base64());}catch(IllegalArgumentException ex){throw fallo(400,"Archivo inválido.");}
-        if(b.length==0||b.length>4*1024*1024)throw fallo(400,"El archivo admite hasta 4 MB.");
+        if(b.length==0||b.length>100*1024*1024)throw fallo(400,"El archivo admite hasta 100 MB.");
         return b;
     }
     @PostMapping @Transactional public Map<String,Object> entregar(@PathVariable Integer proyecto,@RequestHeader(value="X-Usuario-Id",required=false) Integer id,@RequestBody Entrada e){
